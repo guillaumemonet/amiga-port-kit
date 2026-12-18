@@ -1,0 +1,22 @@
+# Consignes Claude : jamais versionnées
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# Gradle / IDE
+.gradle/
+build/
+out/
+.idea/
+*.iml
+nbproject/private/
+.vscode/
+
+# Données originales protégées : jamais dans git
+*.adf
+*.adz
+*.dms
+!**/src/test/resources/**/*.adf
+
+# SDK Android local
+local.properties

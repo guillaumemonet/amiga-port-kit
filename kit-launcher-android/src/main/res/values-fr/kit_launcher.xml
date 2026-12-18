@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kit_searching">Recherche des disquettes…</string>
+    <string name="kit_reading">Lecture de %1$s</string>
+    <string name="kit_importing">Import de %1$s</string>
+    <string name="kit_ready">Prêt</string>
+    <string name="kit_missing_title">Disquettes introuvables</string>
+    <string name="kit_missing_intro">%1$s a besoin des disquettes originales du jeu (fichiers ADF). Elles ne sont pas fournies avec le portage.</string>
+    <string name="kit_missing_list">Manquant : %1$s</string>
+    <string name="kit_missing_none">Aucune disquette du jeu n\'a été trouvée.</string>
+    <string name="kit_import">Importer des fichiers…</string>
+    <string name="kit_download">Page de téléchargement</string>
+    <string name="kit_retry">Réessayer</string>
+    <string name="kit_quit">Quitter</string>
+    <plurals name="kit_imported">
+        <item quantity="one">%1$d disquette importée.</item>
+        <item quantity="many">%1$d disquettes importées.</item>
+        <item quantity="other">%1$d disquettes importées.</item>
+    </plurals>
+    <string name="kit_nothing_imported">Aucune nouvelle disquette importée.</string>
+    <string name="kit_browser_failed">Aucun navigateur disponible. Adresse copiée dans le presse-papiers : %1$s</string>
+    <string name="kit_copy_hint">Vous pouvez aussi copier les fichiers dans : %1$s</string>
+    <string name="kit_no_game_activity">Aucune activité de jeu déclarée (meta-data fr.eloane.kit.GAME_ACTIVITY).</string>
+</resources>

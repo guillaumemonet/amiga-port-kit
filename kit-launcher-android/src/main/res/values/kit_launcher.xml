@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Couleurs du logo du studio -->
+    <color name="kit_background">#FF00203A</color>
+    <color name="kit_sunken">#FF0A2C4A</color>
+    <color name="kit_cyan">#FF13E5E0</color>
+    <color name="kit_red">#FFCA2340</color>
+    <color name="kit_text">#FFE8EEF4</color>
+    <color name="kit_muted">#FF8FA3B8</color>
+    <color name="kit_missing">#FFFF6B81</color>
+
+    <!-- Thème de l'activité de lancement : plein écran sur le fond du logo, dès le premier affichage -->
+    <style name="kit_LauncherTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/kit_background</item>
+        <item name="android:statusBarColor">@color/kit_background</item>
+        <item name="android:navigationBarColor">@color/kit_background</item>
+        <item name="android:colorAccent">@color/kit_cyan</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <string name="kit_searching">Looking for the game disks…</string>
+    <string name="kit_reading">Reading %1$s</string>
+    <string name="kit_importing">Importing %1$s</string>
+    <string name="kit_ready">Ready</string>
+    <string name="kit_missing_title">Game disks not found</string>
+    <string name="kit_missing_intro">%1$s needs the original game disks (ADF files). They are not included with this port.</string>
+    <string name="kit_missing_list">Missing: %1$s</string>
+    <string name="kit_missing_none">No disk of the game was found.</string>
+    <string name="kit_import">Import files…</string>
+    <string name="kit_download">Download page</string>
+    <string name="kit_retry">Retry</string>
+    <string name="kit_quit">Quit</string>
+    <plurals name="kit_imported">
+        <item quantity="one">%1$d disk imported.</item>
+        <item quantity="other">%1$d disks imported.</item>
+    </plurals>
+    <string name="kit_nothing_imported">No new disk imported.</string>
+    <string name="kit_browser_failed">No browser available. Address copied to the clipboard: %1$s</string>
+    <string name="kit_copy_hint">You can also copy the files to: %1$s</string>
+    <string name="kit_no_game_activity">No game activity declared (meta-data fr.eloane.kit.GAME_ACTIVITY).</string>
+</resources>

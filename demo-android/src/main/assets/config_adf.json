@@ -1,0 +1,8 @@
+{
+    "game": "Kit demo",
+    "data": {
+        "required": true,
+        "format": "ADF",
+        "localImport": true
+    }
+}

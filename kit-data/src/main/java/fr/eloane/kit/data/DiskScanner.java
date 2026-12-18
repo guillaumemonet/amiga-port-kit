@@ -1,0 +1,194 @@
+package fr.eloane.kit.data;
+
+import fr.eloane.kit.adf.Adf;
+import fr.eloane.kit.adf.AdfImages;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Cherche les disquettes d'un portage dans ses dossiers et les identifie d'après
+ * {@code config_adf.json}.
+ *
+ * <ul>
+ *   <li>Avec une liste {@code data.disks}, chaque image est comparée aux critères (sha256, volume,
+ *       amorce, fichiers présents) ; la recherche s'arrête dès que toutes les disquettes sont
+ *       trouvées.</li>
+ *   <li>Sans liste, toutes les images valides du premier dossier qui en contient sont retenues,
+ *       dans l'ordre des noms de fichiers.</li>
+ * </ul>
+ *
+ * Les doublons (même image dans un .adf et un .zip, par exemple) ne comptent qu'une fois.
+ */
+public final class DiskScanner {
+
+    private final PortConfig config;
+    private final DataDirs dirs;
+
+    public DiskScanner(PortConfig config, DataDirs dirs) {
+        this.config = config;
+        this.dirs = dirs;
+    }
+
+    /** Lance la recherche. Ne lève pas d'exception : les fichiers illisibles sont signalés dans le résultat. */
+    public ScanResult scan(Progress progress) {
+        PortConfig.Data data = config.data();
+        if (!data.usesDisks()) {
+            progress.update(1, "");
+            return new ScanResult(DiskSet.empty(), List.of(), true, List.of(), List.of());
+        }
+
+        progress.update(0, "");
+        List<Path> searched = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        Map<Path, List<Path>> byDir = new LinkedHashMap<>();
+        long total = 0;
+        for (Path dir : dirs.search()) {
+            if (!Files.isDirectory(dir)) {
+                continue;
+            }
+            searched.add(dir);
+            List<Path> files = candidates(dir, problems);
+            byDir.put(dir, files);
+            for (Path f : files) {
+                total += size(f);
+            }
+        }
+
+        List<PortConfig.DiskSpec> specs = data.disks();
+        boolean anyMode = specs.isEmpty();
+        Map<PortConfig.DiskSpec, DiskSet.Disk> assigned = new LinkedHashMap<>();
+        List<DiskSet.Disk> anyDisks = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        long done = 0;
+
+        scan:
+        for (Map.Entry<Path, List<Path>> e : byDir.entrySet()) {
+            for (Path file : e.getValue()) {
+                progress.update(fraction(done, total), file.getFileName().toString());
+                List<Adf> images;
+                try {
+                    images = AdfImages.read(file);
+                } catch (IOException | RuntimeException ex) {
+                    problems.add(file + " : " + ex.getMessage());
+                    images = List.of();
+                }
+                done += size(file);
+                for (Adf adf : images) {
+                    if (!seen.add(adf.sha256())) {
+                        continue;
+                    }
+                    if (anyMode) {
+                        int n = anyDisks.size() + 1;
+                        PortConfig.DiskSpec spec = new PortConfig.DiskSpec("disk" + n, "Disk " + n, List.of(),
+                                Optional.empty(), Optional.empty(), List.of(), false);
+                        anyDisks.add(new DiskSet.Disk(spec, adf, file));
+                    } else {
+                        match(adf, specs, assigned).ifPresent(spec -> assigned.put(spec, new DiskSet.Disk(spec, adf, file)));
+                        if (assigned.size() == specs.size()) {
+                            break scan;
+                        }
+                    }
+                }
+            }
+            if (anyMode && !anyDisks.isEmpty()) {
+                break;
+            }
+        }
+
+        List<DiskSet.Disk> found = new ArrayList<>();
+        List<PortConfig.DiskSpec> missing = new ArrayList<>();
+        if (anyMode) {
+            found.addAll(anyDisks);
+        } else {
+            for (PortConfig.DiskSpec spec : specs) {
+                DiskSet.Disk d = assigned.get(spec);
+                if (d != null) {
+                    found.add(d);
+                } else if (!spec.optional()) {
+                    missing.add(spec);
+                }
+            }
+        }
+        boolean complete = !data.required() || (anyMode ? !found.isEmpty() : missing.isEmpty());
+        progress.update(1, "");
+        return new ScanResult(new DiskSet(found), missing, complete, searched, problems);
+    }
+
+    /** La disquette attendue à laquelle une image correspond, parmi celles pas encore trouvées. */
+    static Optional<PortConfig.DiskSpec> match(Adf adf, List<PortConfig.DiskSpec> specs,
+                                               Map<PortConfig.DiskSpec, ?> assigned) {
+        for (PortConfig.DiskSpec spec : specs) {
+            if (!assigned.containsKey(spec) && spec.hasCriteria() && matches(adf, spec)) {
+                return Optional.of(spec);
+            }
+        }
+        // Image qui ne correspond à aucun critère : elle occupe la première place sans critère.
+        for (PortConfig.DiskSpec spec : specs) {
+            if (!assigned.containsKey(spec) && !spec.hasCriteria()) {
+                boolean claimedElsewhere = specs.stream().anyMatch(s -> s.hasCriteria() && matches(adf, s));
+                if (!claimedElsewhere) {
+                    return Optional.of(spec);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Vrai si l'image remplit tous les critères renseignés de la disquette attendue. */
+    public static boolean matches(Adf adf, PortConfig.DiskSpec spec) {
+        if (!spec.sha256().isEmpty() && !spec.sha256().contains(adf.sha256())) {
+            return false;
+        }
+        if (spec.volume().isPresent()
+                && !adf.volumeName().map(v -> v.trim().equalsIgnoreCase(spec.volume().get().trim())).orElse(false)) {
+            return false;
+        }
+        if (spec.bootId().isPresent() && !adf.bootId().startsWith(spec.bootId().get())) {
+            return false;
+        }
+        for (String f : spec.files()) {
+            try {
+                if (!adf.exists(f)) {
+                    return false;
+                }
+            } catch (IOException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<Path> candidates(Path dir, List<String> problems) {
+        try (Stream<Path> s = Files.list(dir)) {
+            return s.filter(Files::isRegularFile).filter(AdfImages::isCandidate)
+                    .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)))
+                    .collect(Collectors.toList());
+        } catch (IOException e) {
+            problems.add(dir + " : " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    private static long size(Path f) {
+        try {
+            return Files.size(f);
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    private static double fraction(long done, long total) {
+        return total <= 0 ? 0 : Math.min(1, (double) done / total);
+    }
+}

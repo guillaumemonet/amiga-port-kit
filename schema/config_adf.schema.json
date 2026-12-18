@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guillaumemonet/amiga-port-kit/schema/config_adf.schema.json",
+  "title": "config_adf.json",
+  "description": "Données d'origine attendues par un portage Amiga → Java (amiga-port-kit). Modèle : ports/template/config_adf.json.",
+  "type": "object",
+  "required": ["game"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "game": { "type": "string", "minLength": 1, "description": "Nom du jeu, affiché à l'utilisateur." },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Identifiant du portage (dossier ~/.amiga-ports/<id>). Par défaut, déduit de game."
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "required": { "type": "boolean", "default": true, "description": "Le jeu ne peut pas démarrer sans ses disquettes." },
+        "format": { "enum": ["ADF", "none"], "default": "ADF", "description": "none : jeu sans disquette (logo seulement)." },
+        "localImport": { "type": "boolean", "default": true, "description": "L'utilisateur peut importer ses fichiers." },
+        "disks": {
+          "type": "array",
+          "description": "Disquettes attendues. Absent : tout ADF valide du premier dossier qui en contient convient.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "description": "Par défaut disk1, disk2…" },
+              "label": { "type": "string", "description": "Libellé affiché quand la disquette manque." },
+              "sha256": {
+                "oneOf": [
+                  { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+                  { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" } }
+                ],
+                "description": "Empreintes acceptées de l'image entière."
+              },
+              "volume": { "type": "string", "description": "Nom du volume AmigaDOS." },
+              "bootId": { "type": "string", "maxLength": 4, "description": "Début de l'amorce (DOS, CYT2…)." },
+              "files": { "type": "array", "items": { "type": "string" }, "description": "Fichiers qui doivent exister sur le volume." },
+              "optional": { "type": "boolean", "default": false }
+            },
+            "additionalProperties": false
+          }
+        },
+        "download": {
+          "type": "object",
+          "description": "Page proposée quand les disquettes manquent ; le portage ne télécharge rien lui-même.",
+          "required": ["url"],
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+            "type": { "type": "string", "default": "external" },
+            "description": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

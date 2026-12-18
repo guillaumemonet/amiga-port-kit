@@ -1,0 +1,230 @@
+package fr.eloane.kit.data;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+/**
+ * Le fichier {@code config_adf.json} d'un portage (modèle : {@code ports/template/config_adf.json},
+ * schéma : {@code schema/config_adf.schema.json}).
+ *
+ * <pre>{@code
+ * {
+ *   "game": "Demo Game",
+ *   "id": "demo-game",                       // facultatif : déduit de "game"
+ *   "data": {
+ *     "required": true,
+ *     "format": "ADF",                             // "ADF" ou "none" (jeu sans disquette)
+ *     "localImport": true,
+ *     "disks": [                                   // facultatif : sans liste, tout ADF valide convient
+ *       { "id": "disk1", "label": "Disque 1", "sha256": ["…"], "volume": "GS1",
+ *         "bootId": "DOS", "files": ["c/gs"], "optional": false }
+ *     ],
+ *     "download": { "enabled": true, "url": "https://…", "type": "external",
+ *                   "description": "Original Amiga game files" }
+ *   }
+ * }
+ * }</pre>
+ *
+ * @param game nom du jeu, affiché à l'utilisateur
+ * @param id   identifiant court du portage, utilisé pour le dossier de données
+ * @param data ce que le portage attend comme données d'origine
+ */
+public record PortConfig(String game, String id, Data data) {
+
+    /** Nom de la ressource et du fichier de configuration. */
+    public static final String FILE_NAME = "config_adf.json";
+
+    public PortConfig {
+        Objects.requireNonNull(game, "game");
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(data, "data");
+    }
+
+    /**
+     * Données d'origine attendues.
+     *
+     * @param required    le jeu ne peut pas démarrer sans elles
+     * @param format      {@code "ADF"}, ou {@code "none"} pour un jeu sans disquette
+     * @param localImport l'utilisateur peut importer ses propres fichiers
+     * @param disks       disquettes attendues ; vide : n'importe quel ADF valide convient
+     * @param download    page où se procurer les fichiers, si elle existe
+     */
+    public record Data(boolean required, String format, boolean localImport, List<DiskSpec> disks,
+                       Optional<Download> download) {
+
+        public Data {
+            disks = List.copyOf(disks);
+        }
+
+        /** Vrai si le portage utilise des disquettes. */
+        public boolean usesDisks() {
+            return !"none".equalsIgnoreCase(format);
+        }
+    }
+
+    /**
+     * Une disquette attendue. Tous les critères renseignés doivent correspondre ; sans aucun
+     * critère, la disquette est attribuée dans l'ordre de découverte.
+     *
+     * @param id       identifiant (par défaut {@code disk1}, {@code disk2}…)
+     * @param label    libellé affiché à l'utilisateur
+     * @param sha256   empreintes acceptées (plusieurs versions ou copies du même disque)
+     * @param volume   nom du volume AmigaDOS
+     * @param bootId   début de l'amorce ({@code "DOS"}, {@code "CYT2"}…)
+     * @param files    fichiers qui doivent exister sur le volume
+     * @param optional le jeu peut démarrer sans elle
+     */
+    public record DiskSpec(String id, String label, List<String> sha256, Optional<String> volume,
+                           Optional<String> bootId, List<String> files, boolean optional) {
+
+        public DiskSpec {
+            sha256 = Collections.unmodifiableList(sha256.stream().map(h -> h.toLowerCase(Locale.ROOT).trim()).collect(Collectors.toList()));
+            files = List.copyOf(files);
+        }
+
+        /** Vrai si au moins un critère d'identification est renseigné. */
+        public boolean hasCriteria() {
+            return !sha256.isEmpty() || volume.isPresent() || bootId.isPresent() || !files.isEmpty();
+        }
+    }
+
+    /**
+     * Page de téléchargement proposée quand les fichiers manquent. Le portage ne télécharge
+     * rien lui-même : il ouvre la page dans le navigateur.
+     */
+    public record Download(boolean enabled, URI url, String type, String description) {
+    }
+
+    // ------------------------------------------------------------------ lecture
+
+    /** Lit un fichier {@code config_adf.json}. */
+    public static PortConfig load(Path file) throws IOException {
+        return parse(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    /** Lit une configuration depuis un flux (ressource, asset Android...). */
+    public static PortConfig load(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int r; (r = in.read(buf)) > 0; ) {
+            out.write(buf, 0, r);
+        }
+        return parse(new String(out.toByteArray(), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Trouve la configuration du portage : la ressource {@code /config_adf.json} du classpath,
+     * sinon le fichier {@code config_adf.json} du dossier courant.
+     */
+    public static PortConfig locate(ClassLoader loader) throws IOException {
+        try (InputStream in = loader.getResourceAsStream(FILE_NAME)) {
+            if (in != null) {
+                return load(in);
+            }
+        }
+        Path local = Paths.get(FILE_NAME);
+        if (Files.isRegularFile(local)) {
+            return load(local);
+        }
+        throw new IOException(FILE_NAME + " introuvable (ni ressource du classpath, ni fichier dans "
+                + Paths.get("").toAbsolutePath() + ")");
+    }
+
+    /** Analyse le texte JSON. */
+    public static PortConfig parse(String json) {
+        Map<String, Object> root = map(Json.parse(json), "racine");
+        String game = str(root, "game").orElseThrow(() -> new IllegalArgumentException(FILE_NAME + " : \"game\" manquant"));
+        String id = str(root, "id").orElse(slug(game));
+        Map<String, Object> d = root.containsKey("data") ? map(root.get("data"), "data") : Map.of();
+
+        List<DiskSpec> disks = new ArrayList<>();
+        int n = 0;
+        for (Object o : list(d.get("disks"), "data.disks")) {
+            n++;
+            Map<String, Object> m = map(o, "data.disks[" + (n - 1) + "]");
+            String diskId = str(m, "id").orElse("disk" + n);
+            disks.add(new DiskSpec(diskId, str(m, "label").orElse("Disk " + n),
+                    strings(m.get("sha256"), "sha256"), str(m, "volume"), str(m, "bootId"),
+                    strings(m.get("files"), "files"), bool(m, "optional", false)));
+        }
+
+        Optional<Download> download = Optional.empty();
+        if (d.get("download") != null) {
+            Map<String, Object> m = map(d.get("download"), "data.download");
+            Optional<String> url = str(m, "url");
+            if (url.isPresent()) {
+                URI uri = URI.create(url.get());
+                if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) {
+                    throw new IllegalArgumentException(FILE_NAME + " : data.download.url doit être une adresse http(s)");
+                }
+                download = Optional.of(new Download(bool(m, "enabled", true), uri,
+                        str(m, "type").orElse("external"), str(m, "description").orElse("")));
+            }
+        }
+
+        Data data = new Data(bool(d, "required", true), str(d, "format").orElse("ADF"),
+                bool(d, "localImport", true), disks, download);
+        return new PortConfig(game, id, data);
+    }
+
+    /** Identifiant de dossier tiré du nom du jeu : {@code "Demo Game"} → {@code "demo-game"}. */
+    public static String slug(String game) {
+        String s = Normalizer.normalize(game, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        s = s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        return s.isEmpty() ? "game" : s;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> map(Object o, String where) {
+        if (!(o instanceof Map)) {
+            throw new IllegalArgumentException(FILE_NAME + " : " + where + " doit être un objet");
+        }
+        return (Map<String, Object>) o;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> list(Object o, String where) {
+        if (o == null) {
+            return Collections.emptyList();
+        }
+        if (!(o instanceof List)) {
+            throw new IllegalArgumentException(FILE_NAME + " : " + where + " doit être un tableau");
+        }
+        return (List<Object>) o;
+    }
+
+    private static List<String> strings(Object o, String where) {
+        if (o instanceof String single) {
+            return List.of(single);
+        }
+        List<String> out = new ArrayList<>();
+        for (Object e : list(o, where)) {
+            out.add(String.valueOf(e));
+        }
+        return out;
+    }
+
+    private static Optional<String> str(Map<String, Object> m, String k) {
+        Object o = m.get(k);
+        return o == null ? Optional.empty() : Optional.of(String.valueOf(o)).filter(s -> !s.trim().isEmpty());
+    }
+
+    private static boolean bool(Map<String, Object> m, String k, boolean dflt) {
+        Object o = m.get(k);
+        return o instanceof Boolean b ? b : dflt;
+    }
+}

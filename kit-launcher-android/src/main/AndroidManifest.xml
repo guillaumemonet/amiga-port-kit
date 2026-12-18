@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  La bibliothèque ne déclare pas d'activité : c'est le portage qui déclare PortLauncherActivity
+  comme activité de lancement (voir README.md), avec le thème @style/kit_LauncherTheme.
+-->
+<manifest />

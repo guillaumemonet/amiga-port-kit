@@ -1,0 +1,5 @@
+# Construction des versions taguées par JitPack (le SDK Android y est fourni).
+jdk:
+  - openjdk21
+install:
+  - ./gradlew publishToMavenLocal -x test -x lint

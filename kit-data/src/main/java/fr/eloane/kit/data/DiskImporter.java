@@ -1,0 +1,144 @@
+package fr.eloane.kit.data;
+
+import fr.eloane.kit.adf.Adf;
+import fr.eloane.kit.adf.AdfImages;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Copie dans le dossier de stockage les disquettes choisies par l'utilisateur. Chaque fichier
+ * est d'abord lu et validé ; les archives ({@code .zip}, {@code .adz}) sont décompressées et
+ * rangées en {@code .adf}. Une image déjà présente (même sha256) n'est pas recopiée.
+ */
+public final class DiskImporter {
+
+    /**
+     * Bilan d'un import.
+     *
+     * @param written  fichiers créés dans le dossier de stockage
+     * @param skipped  images ignorées car déjà présentes
+     * @param problems fichiers refusés, avec la raison
+     */
+    public record Result(List<Path> written, int skipped, List<String> problems) {
+
+        public Result {
+            written = List.copyOf(written);
+            problems = List.copyOf(problems);
+        }
+    }
+
+    private final Path storage;
+
+    public DiskImporter(Path storage) {
+        this.storage = storage;
+    }
+
+    /** Importe des fichiers du disque. */
+    public Result importFiles(Collection<Path> files, Progress progress) {
+        List<Path> written = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        int skipped = 0;
+        Set<String> present;
+        try {
+            Files.createDirectories(storage);
+            present = existingHashes();
+        } catch (IOException e) {
+            return new Result(List.of(), 0, List.of(storage + " : " + e.getMessage()));
+        }
+        int i = 0;
+        for (Path f : files) {
+            progress.update((double) i++ / Math.max(1, files.size()), f.getFileName().toString());
+            try {
+                List<Adf> images = AdfImages.read(f);
+                if (images.isEmpty()) {
+                    problems.add(f.getFileName() + " : aucune disquette dans ce fichier");
+                }
+                for (Adf adf : images) {
+                    if (present.add(adf.sha256())) {
+                        written.add(write(adf));
+                    } else {
+                        skipped++;
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                problems.add(f.getFileName() + " : " + e.getMessage());
+            }
+        }
+        progress.update(1, "");
+        return new Result(written, skipped, problems);
+    }
+
+    /** Importe un flux (document choisi sur Android, par exemple). */
+    public Result importStream(String name, InputStream in) {
+        List<Path> written = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        int skipped = 0;
+        try {
+            Files.createDirectories(storage);
+            Set<String> present = existingHashes();
+            for (Adf adf : AdfImages.read(name, in)) {
+                if (present.add(adf.sha256())) {
+                    written.add(write(adf));
+                } else {
+                    skipped++;
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            problems.add(name + " : " + e.getMessage());
+        }
+        return new Result(written, skipped, problems);
+    }
+
+    private Path write(Adf adf) throws IOException {
+        String base = adf.name().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+        String lower = base.toLowerCase(Locale.ROOT);
+        for (String ext : AdfImages.EXTENSIONS) {
+            if (lower.endsWith(ext)) {
+                base = base.substring(0, base.length() - ext.length());
+                break;
+            }
+        }
+        if (base.isEmpty()) {
+            base = "disk";
+        }
+        Path target = storage.resolve(base + ".adf");
+        for (int n = 2; Files.exists(target); n++) {
+            target = storage.resolve(base + " (" + n + ").adf");
+        }
+        Path tmp = Files.createTempFile(storage, ".import-", ".tmp");
+        try {
+            Files.write(tmp, adf.image());
+            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+        return target;
+    }
+
+    private Set<String> existingHashes() throws IOException {
+        Set<String> out = new HashSet<>();
+        try (Stream<Path> s = Files.list(storage)) {
+            for (Path p : s.filter(Files::isRegularFile).filter(AdfImages::isCandidate).collect(Collectors.toList())) {
+                try {
+                    for (Adf adf : AdfImages.read(p)) {
+                        out.add(adf.sha256());
+                    }
+                } catch (IOException e) {
+                    // fichier illisible déjà présent : sans importance pour l'import
+                }
+            }
+        }
+        return out;
+    }
+}

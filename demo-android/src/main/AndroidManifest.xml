@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="Kit demo"
+        android:icon="@drawable/kit_studio_logo">
+
+        <!-- Lanceur commun : logo du studio, recherche des ADF, écran « disquettes introuvables » -->
+        <activity
+            android:name="fr.eloane.kit.launcher.android.PortLauncherActivity"
+            android:theme="@style/kit_LauncherTheme"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="fr.eloane.kit.GAME_ACTIVITY"
+                android:value="fr.eloane.kit.demo.DemoGameActivity" />
+        </activity>
+
+        <activity
+            android:name=".DemoGameActivity"
+            android:theme="@style/kit_LauncherTheme"
+            android:exported="false" />
+    </application>
+</manifest>
