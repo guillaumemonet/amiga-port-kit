@@ -23,27 +23,30 @@ Aucune donnée de jeu n'est fournie : le joueur apporte ses propres disquettes.
 | `kit-launcher-android` | activité de démarrage Android | Android 8+ (API 26) |
 | `demo-android` | application de démonstration | Android |
 
-## Installation
+## Utilisation dans un portage
 
-Les versions taguées sont publiées par [JitPack](https://jitpack.io/#guillaumemonet/amiga-port-kit) :
-
-```kotlin
-repositories {
-    maven("https://jitpack.io")
-}
-dependencies {
-    implementation("com.github.guillaumemonet.amiga-port-kit:kit-launcher-desktop:<version>")  // desktop
-    implementation("com.github.guillaumemonet.amiga-port-kit:kit-launcher-android:<version>")  // Android
-    testImplementation(testFixtures("com.github.guillaumemonet.amiga-port-kit:kit-adf:<version>")) // ADF synthétiques
-}
-```
-
-Pour faire évoluer la bibliothèque en même temps qu'un portage, un build composite dans le
-`settings.gradle.kts` du portage remplace la version publiée par les sources locales :
+La bibliothèque se construit en local, à côté des portages (`ports/amiga-port-kit`). Dans le
+`settings.gradle.kts` du portage (`ports/<nom>-java/<nom>-java/`), un build composite la
+compile à la volée : une modification de la bibliothèque est prise en compte au build suivant du
+portage, sans rien publier.
 
 ```kotlin
 includeBuild("../../amiga-port-kit")
 ```
+
+```kotlin
+dependencies {
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.1.0")                 // desktop
+    implementation("fr.eloane.kit:kit-launcher-android:0.1.0")                 // Android
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.1.0"))            // ADF synthétiques
+}
+```
+
+Gradle remplace ces coordonnées par les modules de `amiga-port-kit`, quelle que soit la version
+indiquée.
+
+Autre possibilité, sans build composite : `./gradlew publishToMavenLocal` dans la bibliothèque,
+puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modification).
 
 ## config_adf.json
 
