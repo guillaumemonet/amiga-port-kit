@@ -34,7 +34,9 @@ import java.util.stream.Collectors;
  *         "bootId": "DOS", "files": ["c/gs"], "optional": false }
  *     ],
  *     "download": { "enabled": true, "url": "https://…", "type": "external",
- *                   "description": "Original Amiga game files" }
+ *                   "description": "Original Amiga game files",
+ *                   "files": [                       // facultatif : téléchargement direct
+ *                     { "url": "https://…/disks.zip", "sha256": "…" } ] }
  *   }
  * }
  * }</pre>
@@ -103,10 +105,44 @@ public record PortConfig(String game, String id, Data data) {
     }
 
     /**
-     * Page de téléchargement proposée quand les fichiers manquent. Le portage ne télécharge
-     * rien lui-même : il ouvre la page dans le navigateur.
+     * Où se procurer les fichiers quand ils manquent.
+     *
+     * @param enabled     proposer le téléchargement à l'utilisateur
+     * @param url         page de téléchargement, ouverte dans le navigateur
+     * @param type        nature de la source ({@code "external"} : site tiers)
+     * @param description texte affiché sous le bouton
+     * @param files       fichiers que le lanceur peut télécharger lui-même, avec l'accord de
+     *                    l'utilisateur ; vide : seule la page est proposée
      */
-    public record Download(boolean enabled, URI url, String type, String description) {
+    public record Download(boolean enabled, URI url, String type, String description, List<DownloadFile> files) {
+
+        public Download {
+            files = List.copyOf(files);
+        }
+
+        public Download(boolean enabled, URI url, String type, String description) {
+            this(enabled, url, type, description, List.of());
+        }
+
+        /** Vrai si le lanceur peut télécharger les disquettes lui-même. */
+        public boolean direct() {
+            return enabled && !files.isEmpty();
+        }
+    }
+
+    /**
+     * Un fichier à télécharger : une disquette ({@code .adf}, {@code .adz}) ou une archive
+     * {@code .zip} qui en contient. Les disquettes obtenues sont identifiées comme celles importées
+     * à la main ; l'empreinte, si elle est donnée, protège contre un fichier modifié sur le serveur.
+     *
+     * @param url    adresse http(s)
+     * @param sha256 empreinte du fichier téléchargé (pas des disquettes qu'il contient)
+     */
+    public record DownloadFile(URI url, Optional<String> sha256) {
+
+        public DownloadFile {
+            sha256 = sha256.map(h -> h.toLowerCase(Locale.ROOT).trim());
+        }
     }
 
     // ------------------------------------------------------------------ lecture
@@ -167,18 +203,31 @@ public record PortConfig(String game, String id, Data data) {
             Map<String, Object> m = map(d.get("download"), "data.download");
             Optional<String> url = str(m, "url");
             if (url.isPresent()) {
-                URI uri = URI.create(url.get());
-                if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) {
-                    throw new IllegalArgumentException(FILE_NAME + " : data.download.url doit être une adresse http(s)");
+                List<DownloadFile> files = new ArrayList<>();
+                int k = 0;
+                for (Object o : list(m.get("files"), "data.download.files")) {
+                    String where = "data.download.files[" + k++ + "]";
+                    Map<String, Object> f = o instanceof String s ? Map.of("url", s) : map(o, where);
+                    URI fu = http(str(f, "url").orElseThrow(() -> new IllegalArgumentException(FILE_NAME + " : " + where + ".url manquant")),
+                            where + ".url");
+                    files.add(new DownloadFile(fu, str(f, "sha256")));
                 }
-                download = Optional.of(new Download(bool(m, "enabled", true), uri,
-                        str(m, "type").orElse("external"), str(m, "description").orElse("")));
+                download = Optional.of(new Download(bool(m, "enabled", true), http(url.get(), "data.download.url"),
+                        str(m, "type").orElse("external"), str(m, "description").orElse(""), files));
             }
         }
 
         Data data = new Data(bool(d, "required", true), str(d, "format").orElse("ADF"),
                 bool(d, "localImport", true), disks, download);
         return new PortConfig(game, id, data);
+    }
+
+    private static URI http(String url, String where) {
+        URI uri = URI.create(url.trim());
+        if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) {
+            throw new IllegalArgumentException(FILE_NAME + " : " + where + " doit être une adresse http(s)");
+        }
+        return uri;
     }
 
     /** Identifiant de dossier tiré du nom du jeu : {@code "Demo Game"} → {@code "demo-game"}. */

@@ -28,6 +28,9 @@
     <string name="kit_missing_none">No disk of the game was found.</string>
     <string name="kit_import">Import files…</string>
     <string name="kit_download">Download page</string>
+    <string name="kit_fetch">Download the disks</string>
+    <string name="kit_fetching">Downloading %1$s</string>
+    <string name="kit_fetch_failed">Download failed.</string>
     <string name="kit_retry">Retry</string>
     <string name="kit_quit">Quit</string>
     <plurals name="kit_imported">

@@ -34,7 +34,7 @@ final class MissingPanel extends JPanel {
     private static final Color MISSING = new Color(0xFF6B81);
 
     /** Ce que l'utilisateur peut demander. */
-    enum Action { IMPORT, DOWNLOAD, FOLDER, RETRY, QUIT }
+    enum Action { FETCH, IMPORT, DOWNLOAD, FOLDER, RETRY, QUIT }
 
     private final Widgets.ProgressStrip strip = new Widgets.ProgressStrip();
     private final JLabel info;
@@ -72,7 +72,8 @@ final class MissingPanel extends JPanel {
         info = Widgets.text(message == null ? " " : message, 12f, Font.PLAIN, Theme.MUTED, TEXT_WIDTH);
         body.add(info);
         config.data().download().filter(PortConfig.Download::enabled).ifPresent(d -> {
-            String desc = (d.description().isBlank() ? "" : d.description() + " — ") + d.url().getHost();
+            String host = d.direct() ? d.files().get(0).url().getHost() : d.url().getHost();
+            String desc = (d.description().isBlank() ? "" : d.description() + " — ") + host;
             body.add(Box.createVerticalStrut(4));
             body.add(Widgets.text(desc, 12f, Font.PLAIN, Theme.MUTED, TEXT_WIDTH));
         });
@@ -80,10 +81,15 @@ final class MissingPanel extends JPanel {
 
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         left.setOpaque(false);
-        if (config.data().localImport()) {
-            left.add(button("import", true, Action.IMPORT, onAction));
+        // Téléchargement direct possible : c'est le bouton principal, il remplace le lien vers la page.
+        boolean direct = config.data().download().map(PortConfig.Download::direct).orElse(false);
+        if (direct) {
+            left.add(button("fetch", true, Action.FETCH, onAction));
         }
-        config.data().download().filter(PortConfig.Download::enabled)
+        if (config.data().localImport()) {
+            left.add(button("import", !direct, Action.IMPORT, onAction));
+        }
+        config.data().download().filter(PortConfig.Download::enabled).filter(d -> !d.direct())
                 .ifPresent(d -> left.add(button("download", !config.data().localImport(), Action.DOWNLOAD, onAction)));
         if (config.data().localImport()) {
             left.add(button("folder", false, Action.FOLDER, onAction));

@@ -56,6 +56,20 @@ class LauncherRenderTest {
         MissingPanel missing = new MissingPanel(CONFIG, r, "1 disquette(s) importée(s).", a -> { });
         save(missing, MissingPanel.SIZE.width, MissingPanel.SIZE.height, out.resolve("missing.png"));
         assertTrue(Files.size(out.resolve("missing.png")) > 1000);
+
+        PortConfig direct = PortConfig.parse("""
+                { "game": "Project X", "data": {
+                    "disks": [ { "label": "Disk 1" }, { "label": "Disk 2" }, { "label": "Disk 3" } ],
+                    "download": { "url": "https://example.org/", "description": "Amiga archive",
+                                  "files": [ "https://example.org/download.php?id=16" ] } } }
+                """);
+        ScanResult r3 = new ScanResult(DiskSet.empty(), direct.data().disks(), false, List.of(Path.of("adf")), List.of());
+        save(new MissingPanel(direct, r3, null, a -> { }), MissingPanel.SIZE.width, MissingPanel.SIZE.height,
+                out.resolve("missing-direct.png"));
+        MissingPanel fetch = new MissingPanel(direct, r3, null, a -> { });
+        fetch.setBusy(true, "Téléchargement de downloads_demose_ADFs.zip");
+        fetch.setProgress(0.4);
+        save(fetch, MissingPanel.SIZE.width, MissingPanel.SIZE.height, out.resolve("missing-fetch.png"));
     }
 
     @Test

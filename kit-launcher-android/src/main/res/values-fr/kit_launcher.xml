@@ -10,6 +10,9 @@
     <string name="kit_missing_none">Aucune disquette du jeu n\'a été trouvée.</string>
     <string name="kit_import">Importer des fichiers…</string>
     <string name="kit_download">Page de téléchargement</string>
+    <string name="kit_fetch">Télécharger les disquettes</string>
+    <string name="kit_fetching">Téléchargement de %1$s</string>
+    <string name="kit_fetch_failed">Échec du téléchargement.</string>
     <string name="kit_retry">Réessayer</string>
     <string name="kit_quit">Quitter</string>
     <plurals name="kit_imported">

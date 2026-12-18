@@ -1,6 +1,7 @@
 package fr.eloane.kit.launcher;
 
 import fr.eloane.kit.data.DataDirs;
+import fr.eloane.kit.data.DiskDownloader;
 import fr.eloane.kit.data.DiskImporter;
 import fr.eloane.kit.data.DiskScanner;
 import fr.eloane.kit.data.DiskSet;
@@ -163,6 +164,7 @@ public final class PortLauncher {
                             return null;
                         }
                         case DOWNLOAD -> message = openDownloadPage();
+                        case FETCH -> message = fetch();
                         case FOLDER -> openFolder();
                         case IMPORT -> {
                             List<Path> files = r.files().isEmpty() ? chooseFiles() : r.files();
@@ -172,7 +174,8 @@ public final class PortLauncher {
                         }
                         case RETRY -> { }
                     }
-                    if (r.action() == MissingPanel.Action.IMPORT || r.action() == MissingPanel.Action.RETRY) {
+                    if (r.action() == MissingPanel.Action.IMPORT || r.action() == MissingPanel.Action.RETRY
+                            || r.action() == MissingPanel.Action.FETCH) {
                         result = scanInMissingPanel();
                     }
                 }
@@ -247,6 +250,29 @@ public final class PortLauncher {
                         missing.setBusy(true, Theme.text("importing", name));
                     }));
             String msg = r.written().isEmpty() ? Theme.text("nothing.imported") : Theme.text("imported", r.written().size());
+            if (!r.problems().isEmpty()) {
+                msg += "\n" + r.problems().stream().limit(3).collect(Collectors.joining("\n"));
+            }
+            return msg;
+        }
+
+        /** Téléchargement direct ({@code data.download.files}), demandé par l'utilisateur. */
+        private String fetch() {
+            PortConfig.Download d = config.data().download().filter(PortConfig.Download::direct).orElse(null);
+            if (d == null) {
+                return null;
+            }
+            onEdt(() -> missing.setBusy(true, ""));
+            DiskImporter.Result r = new DiskDownloader(dirs.storage(), "amiga-port-kit (" + config.id() + ")")
+                    .download(d.files(), (f, name) -> SwingUtilities.invokeLater(() -> {
+                        missing.setProgress(f);
+                        if (!name.isEmpty()) {
+                            missing.setBusy(true, Theme.text("fetching", name));
+                        }
+                    }));
+            String msg = r.written().isEmpty()
+                    ? (r.problems().isEmpty() ? Theme.text("nothing.imported") : Theme.text("fetch.failed"))
+                    : Theme.text("imported", r.written().size());
             if (!r.problems().isEmpty()) {
                 msg += "\n" + r.problems().stream().limit(3).collect(Collectors.joining("\n"));
             }

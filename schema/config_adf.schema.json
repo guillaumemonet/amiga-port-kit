@@ -44,13 +44,31 @@
         },
         "download": {
           "type": "object",
-          "description": "Page proposée quand les disquettes manquent ; le portage ne télécharge rien lui-même.",
+          "description": "Où se procurer les disquettes quand elles manquent : page ouverte dans le navigateur et, si \"files\" est renseigné, téléchargement direct par le lanceur avec l'accord de l'utilisateur.",
           "required": ["url"],
           "properties": {
             "enabled": { "type": "boolean", "default": true },
             "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
             "type": { "type": "string", "default": "external" },
-            "description": { "type": "string" }
+            "description": { "type": "string" },
+            "files": {
+              "type": "array",
+              "description": "Fichiers que le lanceur télécharge lui-même (ADF, ADZ ou ZIP de disquettes). Les disquettes obtenues sont identifiées d'après data.disks.",
+              "items": {
+                "oneOf": [
+                  { "type": "string", "pattern": "^https?://" },
+                  {
+                    "type": "object",
+                    "required": ["url"],
+                    "properties": {
+                      "url": { "type": "string", "pattern": "^https?://" },
+                      "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Empreinte du fichier téléchargé." }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
           }
         }
       }

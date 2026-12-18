@@ -172,4 +172,80 @@ class DataTest {
         ScanResult s = new DiskScanner(PortConfig.parse("{ \"game\": \"Demo\" }"), DataDirs.of(storage)).scan(Progress.NONE);
         assertEquals(2, s.disks().size());
     }
+
+    @Test
+    void downloadFilesParse() {
+        PortConfig c = PortConfig.parse("""
+                { "game": "X", "data": { "download": { "url": "https://example.org/page",
+                  "files": [ "https://example.org/a.zip",
+                             { "url": "http://example.org/b.adf", "sha256": "AB" } ] } } }
+                """);
+        PortConfig.Download d = c.data().download().orElseThrow();
+        assertTrue(d.direct());
+        assertEquals(2, d.files().size());
+        assertTrue(d.files().get(0).sha256().isEmpty());
+        assertEquals("ab", d.files().get(1).sha256().orElseThrow());
+        assertFalse(PortConfig.parse("{ \"game\": \"X\", \"data\": { \"download\": { \"url\": \"https://e.org\" } } }")
+                .data().download().orElseThrow().direct());
+        assertThrows(IllegalArgumentException.class, () -> PortConfig.parse(
+                "{ \"game\": \"X\", \"data\": { \"download\": { \"url\": \"https://e.org\", \"files\": [\"ftp://e.org/a.zip\"] } } }"));
+        assertEquals("Disk 1.adf", DiskDownloader.fileName("attachment; filename=\"Disk 1.adf\"", java.net.URI.create("https://h/x.php")));
+        assertEquals("a b.zip", DiskDownloader.fileName(null, java.net.URI.create("https://h/dl/a%20b.zip")));
+        assertEquals("h.bin", DiskDownloader.fileName(null, java.net.URI.create("https://h/")));
+    }
+
+    @Test
+    void downloadFollowsRedirectsChecksAndImports(@TempDir Path tmp) throws Exception {
+        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(buf)) {
+            z.putNextEntry(new ZipEntry("Demo 1.adf"));
+            z.write(D1);
+            z.putNextEntry(new ZipEntry("Demo 2.adf"));
+            z.write(D2);
+        }
+        byte[] zip = buf.toByteArray();
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/download.php", ex -> {
+            ex.getResponseHeaders().add("Location", "/files/demo.zip");
+            ex.sendResponseHeaders(302, -1);
+            ex.close();
+        });
+        server.createContext("/files/demo.zip", ex -> {
+            ex.getResponseHeaders().add("Content-Disposition", "attachment; filename=\"demo.zip\"");
+            ex.sendResponseHeaders(200, zip.length);
+            ex.getResponseBody().write(zip);
+            ex.close();
+        });
+        server.createContext("/missing", ex -> {
+            ex.sendResponseHeaders(404, -1);
+            ex.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            Path storage = tmp.resolve("store");
+            List<Double> seen = new ArrayList<>();
+            DiskDownloader dl = new DiskDownloader(storage, "kit-test");
+            DiskImporter.Result r = dl.download(List.of(
+                    new PortConfig.DownloadFile(java.net.URI.create(base + "/download.php?id=16"), java.util.Optional.empty()),
+                    new PortConfig.DownloadFile(java.net.URI.create(base + "/missing"), java.util.Optional.empty())),
+                    (f, name) -> seen.add(f));
+            assertEquals(2, r.written().size(), r.problems().toString());
+            assertEquals(1, r.problems().size());
+            assertTrue(r.problems().get(0).contains("404"), r.problems().get(0));
+            assertTrue(Files.exists(storage.resolve("Demo 1.adf")));
+            assertEquals(1.0, seen.get(seen.size() - 1));
+            try (var s = Files.list(storage)) {
+                assertEquals(2, s.count(), "pas de fichier temporaire laissé");
+            }
+
+            DiskImporter.Result bad = dl.download(List.of(new PortConfig.DownloadFile(
+                    java.net.URI.create(base + "/files/demo.zip"), java.util.Optional.of("00".repeat(32)))), Progress.NONE);
+            assertEquals(0, bad.written().size());
+            assertTrue(bad.problems().get(0).contains("sha256"), bad.problems().get(0));
+        } finally {
+            server.stop(0);
+        }
+    }
 }

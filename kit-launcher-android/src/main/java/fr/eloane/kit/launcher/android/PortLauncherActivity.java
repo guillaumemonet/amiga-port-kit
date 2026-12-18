@@ -30,6 +30,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import fr.eloane.kit.data.DataDirs;
+import fr.eloane.kit.data.DiskDownloader;
 import fr.eloane.kit.data.DiskImporter;
 import fr.eloane.kit.data.DiskScanner;
 import fr.eloane.kit.data.DiskSet;
@@ -236,13 +237,24 @@ public class PortLauncherActivity extends Activity {
         col.addView(spaced(info, message == null ? "" : message, 12));
 
         PortConfig.Download download = config.data().download().filter(PortConfig.Download::enabled).orElse(null);
-        if (config.data().localImport()) {
-            col.addView(button(getString(R.string.kit_import), true, v -> pickFiles()), buttonParams(16));
-        }
+        // Téléchargement direct : seulement si l'application déclare la permission INTERNET.
+        boolean direct = download != null && download.direct()
+                && checkSelfPermission(android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED;
+        String desc = null;
         if (download != null) {
+            String host = direct ? download.files().get(0).url().getHost() : download.url().getHost();
+            desc = (download.description().trim().isEmpty() ? "" : download.description() + " — ") + host;
+        }
+        if (direct) {
+            col.addView(button(getString(R.string.kit_fetch), true, v -> fetch(download)), buttonParams(16));
+            col.addView(spaced(text(12, R.color.kit_muted, Typeface.NORMAL), desc, 6));
+        }
+        if (config.data().localImport()) {
+            col.addView(button(getString(R.string.kit_import), !direct, v -> pickFiles()), buttonParams(direct ? 12 : 16));
+        }
+        if (download != null && !direct) {
             col.addView(button(getString(R.string.kit_download), !config.data().localImport(), v -> openDownload(download)),
                     buttonParams(10));
-            String desc = (download.description().trim().isEmpty() ? "" : download.description() + " — ") + download.url().getHost();
             col.addView(spaced(text(12, R.color.kit_muted, Typeface.NORMAL), desc, 6));
         }
         col.addView(button(getString(R.string.kit_retry), false, v -> rescan(null)), buttonParams(10));
@@ -318,6 +330,28 @@ public class PortLauncherActivity extends Activity {
             String msg = written == 0 ? getString(R.string.kit_nothing_imported) : getResources().getQuantityString(R.plurals.kit_imported, written, written);
             if (!problems.isEmpty()) {
                 msg += "\n" + problems.stream().limit(3).collect(Collectors.joining("\n"));
+            }
+            String m = msg;
+            main.post(() -> rescan(m));
+        });
+    }
+
+    /** Téléchargement direct ({@code data.download.files}), demandé par l'utilisateur. */
+    private void fetch(PortConfig.Download d) {
+        setBusy(true);
+        worker.execute(() -> {
+            DiskImporter.Result r = new DiskDownloader(dirs.storage(), "amiga-port-kit (" + config.id() + ")")
+                    .download(d.files(), (f, name) -> main.post(() -> {
+                        strip.setFraction((float) f);
+                        if (!name.isEmpty()) {
+                            info.setText(getString(R.string.kit_fetching, name));
+                        }
+                    }));
+            int written = r.written().size();
+            String msg = written > 0 ? getResources().getQuantityString(R.plurals.kit_imported, written, written)
+                    : getString(r.problems().isEmpty() ? R.string.kit_nothing_imported : R.string.kit_fetch_failed);
+            if (!r.problems().isEmpty()) {
+                msg += "\n" + r.problems().stream().limit(3).collect(Collectors.joining("\n"));
             }
             String m = msg;
             main.post(() -> rescan(m));

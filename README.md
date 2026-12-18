@@ -36,9 +36,9 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.1.0")                 // desktop
-    implementation("fr.eloane.kit:kit-launcher-android:0.1.0")                 // Android
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.1.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.2.0")                 // desktop
+    implementation("fr.eloane.kit:kit-launcher-android:0.2.0")                 // Android
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.2.0"))            // ADF synthétiques
 }
 ```
 
@@ -69,7 +69,10 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
             "enabled": true,
             "url": "https://…",
             "type": "external",
-            "description": "Original Amiga game files"
+            "description": "Original Amiga game files",
+            "files": [
+                { "url": "https://…/disks.zip", "sha256": "…" }
+            ]
         }
     }
 }
@@ -79,7 +82,12 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
 - Les critères d'une disquette (`sha256`, `volume`, `bootId`, `files`) doivent tous correspondre ;
   `sha256` accepte plusieurs empreintes (versions, copies).
 - `"format": "none"` : jeu sans disquette (le logo s'affiche, puis le jeu démarre).
-- `download` n'est qu'un lien : le portage ouvre la page dans le navigateur, il ne télécharge rien.
+- `download.url` est la page ouverte dans le navigateur.
+- `download.files` (facultatif) : fichiers que le lanceur télécharge lui-même quand le joueur appuie
+  sur « Télécharger » (jamais sans son accord). Ce sont des `.adf`, `.adz` ou `.zip` de disquettes ;
+  les redirections sont suivies, le `sha256` du fichier téléchargé est vérifié s'il est donné, puis
+  les disquettes obtenues sont importées et identifiées comme un import manuel. Le bouton
+  « Télécharger » remplace alors celui de la page.
 
 ## Desktop
 
@@ -119,6 +127,41 @@ Démo : `./gradlew :kit-launcher-desktop:demo -Pconfig=chemin/config_adf.json -P
 L'activité du jeu récupère ses disquettes avec `PortDisks.get(this)`. Les imports passent par le
 sélecteur de fichiers Android et sont copiés dans le stockage de l'application ; le joueur peut
 aussi copier ses fichiers dans `Android/data/<paquet>/files/adf`.
+
+Le téléchargement direct (`download.files`) n'est proposé que si l'application déclare
+`<uses-permission android:name="android.permission.INTERNET" />` : le kit ne l'ajoute pas lui-même.
+
+## Intégrer le kit dans un portage (exemple : demo)
+
+1. `config_adf.json` à la racine du dépôt du portage, avec les `sha256` des disquettes attendues
+   et, si une source fiable existe, `download.files`.
+2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
+   `fr.eloane.kit:kit-launcher-desktop:0.2.0`, et `config_adf.json` copié dans les ressources :
+   `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
+   `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-launcher-android:0.2.0`,
+   `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
+   (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
+   en Groovy :
+
+   ```groovy
+   abstract class PortConfigAsset extends DefaultTask {
+       @InputFile abstract RegularFileProperty getConfig()
+       @OutputDirectory abstract DirectoryProperty getOutputDir()
+       @TaskAction void copy() {
+           File out = outputDir.get().asFile
+           out.mkdirs()
+           java.nio.file.Files.copy(config.get().asFile.toPath(), new File(out, 'config_adf.json').toPath(),
+                   java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+       }
+   }
+   def portConfigAsset = tasks.register('portConfigAsset', PortConfigAsset) { config = file('../config_adf.json') }
+   androidComponents {
+       onVariants(selector().all()) { v -> v.sources.assets?.addGeneratedSourceDirectory(portConfigAsset, { it.outputDir }) }
+   }
+   ```
+4. Supprimer le code du portage que le kit remplace (dialogues de disquettes, import,
+   téléchargement).
 
 ## Construire
 
