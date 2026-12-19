@@ -219,11 +219,16 @@ public final class KitWindow {
         FramePacer pacer = new FramePacer(50, settings.strictSync(id));
         int[] fw = new int[1];
         int[] fh = new int[1];
+        double pace = 0;
         try {
             while (!glfwWindowShouldClose(window)) {
                 glfwPollEvents();
                 pad.set(PadMixer.GAMEPAD, settings.gamepads() ? gamepads.poll() : 0);
                 int steps = pacer.stepsDue(refreshRate(), System.nanoTime());
+                if (pacer.stepsPerSecond() != pace) {
+                    pace = pacer.stepsPerSecond();
+                    game.pace(pace);
+                }
                 for (int i = 0; i < steps; i++) {
                     game.step(pad.step());
                 }

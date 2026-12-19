@@ -8,6 +8,10 @@ import android.os.Build;
 import android.view.Display;
 import android.view.Surface;
 import android.view.SurfaceHolder;
+import android.text.InputType;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
@@ -34,8 +38,10 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
     private final FramePacer pacer;
     private final boolean strict;
     private volatile int refreshRate = 60;
+    private volatile boolean held;
     private EsPresenter presenter;
     private int width = 1;
+    private double pace;
     private int height = 1;
 
     private final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
@@ -68,11 +74,35 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
         setEGLContextClientVersion(2);
         setPreserveEGLContextOnPause(true);
         setRenderer(this);
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+    }
+
+    /** Clavier du téléphone (saisie d'un nom) : les lettres arrivent comme des touches à l'activité. */
+    @Override
+    public boolean onCheckIsTextEditor() {
+        return true;
+    }
+
+    @Override
+    public InputConnection onCreateInputConnection(EditorInfo info) {
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
+        info.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE;
+        return new BaseInputConnection(this, false);
     }
 
     /** Fait passer une commande sur le fil du jeu. */
     public void queue(Runnable r) {
         queueEvent(r);
+    }
+
+    /** Met le jeu en attente (écran « Options » ouvert) : l'image reste, les pas s'arrêtent. */
+    public void hold(boolean on) {
+        held = on;
+        if (!on) {
+            queueEvent(pacer::reset);
+        }
     }
 
     @Override
@@ -135,11 +165,15 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
 
     @Override
     public void onDrawFrame(GL10 gl) {
-        int steps = pacer.stepsDue(refreshRate, System.nanoTime());
+        int steps = held ? 0 : pacer.stepsDue(refreshRate, System.nanoTime());
+        if (pacer.stepsPerSecond() != pace) {
+            pace = pacer.stepsPerSecond();
+            game.pace(pace);
+        }
         for (int i = 0; i < steps; i++) {
             game.step(pad.step());
         }
-        presenter.draw(game.frame(), width, height, settings, geometry);
+        presenter.draw(game.frame(), width, height, VirtualPad.pictureArea(width, height, settings), settings, geometry);
         pacer.swapped(System.nanoTime());
     }
 }

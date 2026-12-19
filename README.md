@@ -47,10 +47,10 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.4.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.4.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.4.0")                  // Android (with the launcher)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.4.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.5.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.5.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.5.0")                  // Android (with the launcher)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.5.0"))            // synthetic ADFs
 }
 ```
 
@@ -199,10 +199,18 @@ and the renderings:
   or 4:3.
 - **Controls**: one logical pad (`Button`, `Pad`): keyboard, gamepads (GLFW's SDL database on
   desktop, Android's input devices), and on Android a **touch pad** described by the port
-  (`TouchKey`: action buttons on the right, small buttons at the top), hidden while a gamepad is used.
+  (`TouchKey`: action buttons on the right, small buttons with `TOP_LEFT`/`TOP_RIGHT`), hidden while
+  a gamepad is used. Since 0.5.0 it is dressed as a console around the picture: **Amiga 1200**
+  (default), **Workbench 1.3**, **CD32**, **Copper neon**, or **see-through** buttons over a full
+  screen picture; a fixed D-pad or a floating stick (switch at the top left). The picture takes the
+  whole height, at most the width less two bands of half the height for the controls, the same
+  space for every game; the small buttons go at the bottom of the bands (left ones under the D-pad,
+  right ones under the action buttons).
+- **Options in the game**: the touch pad's **Options** button opens the options screen over the
+  game, which waits; changes apply at once; Back or B closes it (`GameScreen.onBack()`).
 - **Options screen** in both launchers (button on the missing-disks screen, or "Options" / `O`
   during the logo): mode, screen, resolution, window size, rendering, scaling, aspect, pace,
-  gamepads, touch pad size, opacity and vibration. Saved in `display.properties`
+  gamepads, touch pad theme, D-pad or stick, size, opacity and vibration. Saved in `display.properties`
   (`~/.amiga-ports/<id>/` on desktop, the app's storage on Android).
 
 Desktop (`kit-display-desktop`, LWJGL):
@@ -237,10 +245,10 @@ Demos: `./gradlew :kit-display-desktop:demo` (moving test pattern) and the `demo
    and, only if the rights holders have released the data, `download.license` (`freeware` or
    `permission`) and `download.files`.
 2. Desktop: `includeBuild("../../amiga-port-kit")` in `settings.gradle(.kts)`, the
-   `fr.eloane.kit:kit-launcher-desktop:0.4.0` dependency, and `config_adf.json` copied into the
+   `fr.eloane.kit:kit-launcher-desktop:0.5.0` dependency, and `config_adf.json` copied into the
    resources: `tasks.named('processResources') { from('config_adf.json') }`. `main` calls
    `PortLauncher.launch(...)` before opening the game window.
-3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:0.4.0` dependency,
+3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:0.5.0` dependency,
    `config_adf.json` copied into the assets, `PortLauncherActivity` as the launcher activity (the
    game activity is no longer exported) and `PortDisks.get(this)` in the game. For the assets, in
    Groovy:

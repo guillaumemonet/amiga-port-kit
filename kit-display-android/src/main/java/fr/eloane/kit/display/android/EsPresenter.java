@@ -43,7 +43,7 @@ final class EsPresenter {
     }
 
     /** Efface la sortie et dessine l'image (null : écran noir). */
-    void draw(Frame f, int outWidth, int outHeight, DisplaySettings s, Geometry g) {
+    void draw(Frame f, int outWidth, int outHeight, int[] area, DisplaySettings s, Geometry g) {
         GLES20.glViewport(0, 0, outWidth, outHeight);
         GLES20.glClearColor(0, 0, 0, 1);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
@@ -52,8 +52,9 @@ final class EsPresenter {
         }
         use(s.shader());
         upload(f);
-        int[] r = g.place(f.width(), f.height(), outWidth, outHeight, s);
-        GLES20.glViewport(r[0], outHeight - r[1] - r[3], r[2], r[3]);
+        // dans la zone laissée par le pad tactile habillé : {x, y, largeur, hauteur}, depuis le haut
+        int[] r = g.place(f.width(), f.height(), area[2], area[3], s);
+        GLES20.glViewport(area[0] + r[0], outHeight - area[1] - r[1] - r[3], r[2], r[3]);
         GLES20.glUseProgram(program);
         GLES20.glUniform2f(uTexSize, textureWidth, textureHeight);
         GLES20.glUniform2f(uSize, f.width(), f.height());

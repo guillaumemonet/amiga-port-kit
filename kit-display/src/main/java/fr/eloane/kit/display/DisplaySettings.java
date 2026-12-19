@@ -42,6 +42,15 @@ public final class DisplaySettings {
     /** Taille du pad tactile. */
     public enum Size { SMALL, MEDIUM, LARGE }
 
+    /**
+     * Habillage du pad tactile : une console autour de l'image (Amiga 1200, Workbench 1.3, CD32,
+     * Copper néon), ou des boutons transparents par-dessus l'image en plein écran.
+     */
+    public enum Skin { A1200, WORKBENCH, CD32, COPPER, GLASS }
+
+    /** Commande de direction du pad tactile : croix fixe, ou stick qui se pose sous le pouce. */
+    public enum Stick { DPAD, STICK }
+
     private boolean fullscreen;
     private int monitor;
     private int fullscreenWidth;
@@ -58,6 +67,8 @@ public final class DisplaySettings {
     private Size touchSize = Size.MEDIUM;
     private Strength touchOpacity = Strength.MEDIUM;
     private boolean haptics = true;
+    private Skin skin = Skin.A1200;
+    private Stick stick = Stick.DPAD;
     private String gpu = "";
 
     private Path file;
@@ -121,6 +132,8 @@ public final class DisplaySettings {
         touchSize = choice(p, "touch.size", touchSize);
         touchOpacity = choice(p, "touch.opacity", touchOpacity);
         haptics = bool(p, "touch.haptics", haptics);
+        skin = choice(p, "touch.skin", skin);
+        stick = choice(p, "touch.stick", stick);
         gpu = p.getProperty("gpu", gpu);
     }
 
@@ -142,6 +155,8 @@ public final class DisplaySettings {
         p.setProperty("touch.size", touchSize.name().toLowerCase(Locale.ROOT));
         p.setProperty("touch.opacity", touchOpacity.name().toLowerCase(Locale.ROOT));
         p.setProperty("touch.haptics", String.valueOf(haptics));
+        p.setProperty("touch.skin", skin.name().toLowerCase(Locale.ROOT));
+        p.setProperty("touch.stick", stick.name().toLowerCase(Locale.ROOT));
         p.setProperty("gpu", gpu);
         return p;
     }
@@ -308,6 +323,22 @@ public final class DisplaySettings {
 
     public synchronized void haptics(boolean v) {
         haptics = v;
+    }
+
+    public synchronized Skin skin() {
+        return skin;
+    }
+
+    public synchronized void skin(Skin v) {
+        skin = v;
+    }
+
+    public synchronized Stick stick() {
+        return stick;
+    }
+
+    public synchronized void stick(Stick v) {
+        stick = v;
     }
 
     /** Carte graphique vue au dernier lancement (information, écrite par l'affichage). */

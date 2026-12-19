@@ -14,4 +14,11 @@ public interface Game {
 
     /** L'image à montrer maintenant ; null si aucune image n'est encore prête. */
     Frame frame();
+
+    /**
+     * Le rythme réel des pas a changé : 50 par seconde, ou un peu moins quand le jeu suit un écran
+     * à 144 Hz (48). Un jeu dont le son suit le rythme (pour rester calé sur l'image) s'en sert.
+     */
+    default void pace(double stepsPerSecond) {
+    }
 }

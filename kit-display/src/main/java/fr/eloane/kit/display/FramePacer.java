@@ -52,6 +52,14 @@ public final class FramePacer {
         return locked;
     }
 
+    /** Pas par seconde, réellement : moins de 50 quand le jeu suit un écran à 144 Hz (48). */
+    public double stepsPerSecond() {
+        if (locked && lastRate > 0 && numerator == 1) {
+            return (double) lastRate / denominator;
+        }
+        return stepsPerSecond;
+    }
+
     /** Repart de zéro (reprise après une pause : pas de rattrapage). */
     public void reset() {
         last = -1;
