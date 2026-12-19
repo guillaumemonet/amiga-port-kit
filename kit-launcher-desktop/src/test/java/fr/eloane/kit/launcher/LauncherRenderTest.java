@@ -47,7 +47,7 @@ class LauncherRenderTest {
         Path out = Path.of("build", "launcher-preview");
         Files.createDirectories(out);
 
-        SplashPanel splash = new SplashPanel();
+        SplashPanel splash = new SplashPanel(() -> { });
         splash.setStatus("Lecture de Demo Game (Disk 1 of 2).adf");
         splash.setProgress(0.62);
         save(splash, SplashPanel.SIZE.width, SplashPanel.SIZE.height, out.resolve("splash.png"));
@@ -71,6 +71,12 @@ class LauncherRenderTest {
         fetch.setBusy(true, "Téléchargement de disks.zip");
         fetch.setProgress(0.4);
         save(fetch, MissingPanel.SIZE.width, MissingPanel.SIZE.height, out.resolve("missing-fetch.png"));
+
+        fr.eloane.kit.display.DisplaySettings settings = new fr.eloane.kit.display.DisplaySettings();
+        settings.shader(fr.eloane.kit.display.DisplaySettings.Shader.CRT);
+        settings.gpu("NVIDIA GeForce RTX 3070 Laptop GPU/PCIe/SSE2, OpenGL 4.6.0");
+        OptionsPanel options = new OptionsPanel(settings, "Jouer", () -> { }, () -> { });
+        save(options, OptionsPanel.SIZE.width, OptionsPanel.SIZE.height, out.resolve("options.png"));
 
         PortConfig files = PortConfig.parse("""
                 { "game": "Demo Game", "data": { "format": "files",

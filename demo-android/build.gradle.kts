@@ -29,5 +29,5 @@ android {
 }
 
 dependencies {
-    implementation(project(":kit-launcher-android"))
+    implementation(project(":kit-display-android"))
 }

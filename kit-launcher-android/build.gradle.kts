@@ -32,6 +32,7 @@ android {
 
 dependencies {
     api(project(":kit-data"))
+    api(project(":kit-display"))
 }
 
 /** Copie le logo du studio (branding/logo.webp) en ressource drawable kit_studio_logo. */

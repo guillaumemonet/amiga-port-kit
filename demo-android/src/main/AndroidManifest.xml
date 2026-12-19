@@ -23,6 +23,8 @@
         <activity
             android:name=".DemoGameActivity"
             android:theme="@style/kit_LauncherTheme"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
             android:exported="false" />
     </application>
 </manifest>

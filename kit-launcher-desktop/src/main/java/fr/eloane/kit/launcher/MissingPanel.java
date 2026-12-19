@@ -34,7 +34,7 @@ final class MissingPanel extends JPanel {
     private static final Color MISSING = new Color(0xFF6B81);
 
     /** Ce que l'utilisateur peut demander. */
-    enum Action { FETCH, IMPORT, DOWNLOAD, SOURCES, STUDIO, FOLDER, RETRY, QUIT }
+    enum Action { FETCH, IMPORT, DOWNLOAD, SOURCES, STUDIO, FOLDER, RETRY, OPTIONS, QUIT }
 
     private final Widgets.ProgressStrip strip = new Widgets.ProgressStrip();
     private final JLabel info;
@@ -104,6 +104,7 @@ final class MissingPanel extends JPanel {
         }
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
+        right.add(button("options", false, Action.OPTIONS, onAction));
         right.add(button("retry", false, Action.RETRY, onAction));
         right.add(button("quit", false, Action.QUIT, onAction));
         JPanel row = new JPanel(new BorderLayout());

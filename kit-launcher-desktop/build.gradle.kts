@@ -2,6 +2,7 @@ description = "Démarrage desktop d'un portage : logo du studio, recherche des A
 
 dependencies {
     "api"(project(":kit-data"))
+    "api"(project(":kit-display"))
     // Java ne lit pas le WebP nativement : greffon ImageIO.
     "implementation"("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
 }

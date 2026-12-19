@@ -36,6 +36,8 @@ import fr.eloane.kit.data.DiskScanner;
 import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.data.PortConfig;
 import fr.eloane.kit.data.ScanResult;
+import fr.eloane.kit.display.DisplaySettings;
+import fr.eloane.kit.display.OptionList;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,6 +93,8 @@ public class PortLauncherActivity extends Activity {
     private volatile float work;
     private volatile String statusText = "";
     private boolean finished;
+    /** « Options » demandé sur l'écran de démarrage. */
+    private boolean optionsAsked;
 
     // ------------------------------------------------------------------ cycle de vie
 
@@ -149,6 +153,16 @@ public class PortLauncherActivity extends Activity {
         sp.setMargins(dp(16), 0, dp(16), dp(14));
         root.addView(status, sp);
 
+        TextView options = text(14, R.color.kit_cyan, Typeface.BOLD);
+        options.setText(OptionList.text("options"));
+        options.setPadding(dp(16), dp(12), dp(16), dp(12));
+        options.setOnClickListener(v -> {
+            optionsAsked = true;
+            options.setText(OptionList.text("options").concat(" …"));
+        });
+        root.addView(options, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END));
+
         strip = new ProgressStripView(this);
         root.addView(strip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4), Gravity.BOTTOM));
 
@@ -206,7 +220,12 @@ public class PortLauncherActivity extends Activity {
     private void done(ScanResult r, String message) {
         if (r.complete()) {
             PortDisks.set(r.disks());
-            onDisksReady(r.disks());
+            if (optionsAsked) {
+                optionsAsked = false;
+                showOptions(OptionList.text("play"), () -> onDisksReady(r.disks()));
+            } else {
+                onDisksReady(r.disks());
+            }
         } else {
             showMissing(r, message);
         }
@@ -270,6 +289,8 @@ public class PortLauncherActivity extends Activity {
             link.setOnClickListener(v -> openDownload(src));
             col.addView(spaced(link, getString(R.string.kit_sources, src.getHost() + src.getPath()), 10));
         }
+        col.addView(button(OptionList.text("options"), false,
+                v -> showOptions(OptionList.text("back"), () -> showMissing(r, message))), buttonParams(10));
         col.addView(button(getString(R.string.kit_retry), false, v -> rescan(null)), buttonParams(10));
         col.addView(button(getString(R.string.kit_quit), false, v -> finish()), buttonParams(10));
         // le studio, sur chaque portage (pas de don dans le jeu : seulement un lien vers son site)
@@ -286,6 +307,131 @@ public class PortLauncherActivity extends Activity {
         strip = new ProgressStripView(this);
         root.addView(strip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4), Gravity.BOTTOM));
         setContentView(applyInsets(root));
+    }
+
+    // ------------------------------------------------------------------ options
+
+    /** Écran « Options » ; les réglages sont enregistrés à chaque changement. */
+    private void showOptions(String primary, Runnable done) {
+        buttons.clear();
+        DisplaySettings settings = PortDisks.settings(this);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.kit_background));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(24), dp(12), dp(24), dp(24));
+        scroll.addView(col);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.kit_studio_logo);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        col.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(70)));
+        col.addView(spaced(text(21, R.color.kit_text, Typeface.BOLD), OptionList.text("options"), 8));
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        col.addView(list);
+        fillOptions(list, settings);
+
+        col.addView(button(primary, true, v -> done.run()), buttonParams(20));
+        col.addView(button(getString(R.string.kit_quit), false, v -> finish()), buttonParams(10));
+        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(applyInsets(root));
+        if (list.getChildCount() > 1) {
+            list.getChildAt(1).requestFocus();
+        }
+    }
+
+    /** Les lignes d'options ; refaites après chaque changement (certaines dépendent des autres). */
+    private void fillOptions(LinearLayout list, DisplaySettings settings) {
+        View focused = list.findFocus();
+        String focusedKey = focused != null && focused.getTag() instanceof String k ? k : null;
+        list.removeAllViews();
+        String section = null;
+        View refocus = null;
+        for (OptionList.Option o : OptionList.android(settings)) {
+            if (!o.section().equals(section)) {
+                section = o.section();
+                TextView h = text(12, R.color.kit_cyan, Typeface.BOLD);
+                h.setAllCaps(true);
+                list.addView(spaced(h, section, 18));
+            }
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8), dp(6), dp(4), dp(6));
+            row.setFocusable(true);
+            row.setTag(o.key());
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(8));
+            bg.setColor(0x00000000);
+            row.setBackground(bg);
+            row.setOnFocusChangeListener((v, has) -> bg.setColor(has ? 0xFF0A2C4A : 0x00000000));
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            TextView label = text(15, R.color.kit_text, Typeface.NORMAL);
+            label.setText(o.label());
+            texts.addView(label);
+            if (!o.hint().isEmpty()) {
+                TextView hint = text(12, R.color.kit_muted, Typeface.NORMAL);
+                hint.setText(o.hint());
+                texts.addView(hint);
+            }
+            row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView less = text(22, R.color.kit_cyan, Typeface.BOLD);
+            less.setText("‹");
+            less.setPadding(dp(14), 0, dp(6), 0);
+            TextView value = text(15, R.color.kit_text, Typeface.BOLD);
+            value.setText(o.value());
+            value.setGravity(Gravity.CENTER);
+            TextView more = text(22, R.color.kit_cyan, Typeface.BOLD);
+            more.setText("›");
+            more.setPadding(dp(6), 0, dp(14), 0);
+            row.addView(less);
+            row.addView(value, new LinearLayout.LayoutParams(dp(130), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(more);
+
+            Runnable changed = () -> {
+                settings.save();
+                fillOptions(list, settings);
+            };
+            less.setOnClickListener(v -> {
+                o.previous();
+                changed.run();
+            });
+            View.OnClickListener next = v -> {
+                o.next();
+                changed.run();
+            };
+            more.setOnClickListener(next);
+            row.setOnClickListener(next);
+            // manette ou clavier : gauche et droite changent la valeur
+            row.setOnKeyListener((v, code, e) -> {
+                if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
+                    o.previous();
+                } else if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    o.next();
+                } else {
+                    return false;
+                }
+                changed.run();
+                return true;
+            });
+            list.addView(row);
+            if (o.key().equals(focusedKey)) {
+                refocus = row;
+            }
+        }
+        if (refocus != null) {
+            refocus.requestFocus();
+        }
     }
 
     private void pickFiles() {

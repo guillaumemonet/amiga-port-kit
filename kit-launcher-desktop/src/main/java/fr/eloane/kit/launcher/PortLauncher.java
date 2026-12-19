@@ -8,6 +8,8 @@ import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.data.PortConfig;
 import fr.eloane.kit.data.Progress;
 import fr.eloane.kit.data.ScanResult;
+import fr.eloane.kit.display.DisplaySettings;
+import fr.eloane.kit.display.OptionList;
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.awt.Toolkit;
@@ -130,6 +132,8 @@ public final class PortLauncher {
 
         private LauncherWindow window;
         private SplashPanel splash;
+        /** « Options » demandé sur l'écran de démarrage. */
+        private volatile boolean optionsAsked;
         private MissingPanel missing;
         /** Avancement réel du travail en cours, lu par l'animation. */
         private volatile double work;
@@ -145,7 +149,7 @@ public final class PortLauncher {
             onEdt(() -> {
                 window = new LauncherWindow(config.game(), () -> requests.add(new Request(MissingPanel.Action.QUIT, List.of())),
                         files -> requests.add(new Request(MissingPanel.Action.IMPORT, files)));
-                splash = new SplashPanel();
+                splash = new SplashPanel(() -> optionsAsked = true);
                 splash.setStatus(Theme.text("searching"));
                 window.show(splash);
             });
@@ -177,11 +181,20 @@ public final class PortLauncher {
                             }
                         }
                         case RETRY -> { }
+                        case OPTIONS -> {
+                            if (!showOptions(OptionList.text("back"))) {
+                                return null;
+                            }
+                        }
+                        default -> { }
                     }
                     if (r.action() == MissingPanel.Action.IMPORT || r.action() == MissingPanel.Action.RETRY
                             || r.action() == MissingPanel.Action.FETCH) {
                         result = scanInMissingPanel();
                     }
+                }
+                if (optionsAsked && !showOptions(OptionList.text("play"))) {
+                    return null;
                 }
                 return result.disks();
             } catch (InterruptedException e) {
@@ -230,6 +243,23 @@ public final class PortLauncher {
                 splash.setProgress(1);
             });
             return r;
+        }
+
+        /** Écran « Options » ; false si l'utilisateur quitte. */
+        private boolean showOptions(String primary) throws InterruptedException {
+            DisplaySettings settings = DisplaySettings.load(DisplaySettings.desktopFile(config.id()));
+            onEdt(() -> window.show(new OptionsPanel(settings, primary,
+                    () -> requests.add(new Request(MissingPanel.Action.RETRY, List.of())),
+                    () -> requests.add(new Request(MissingPanel.Action.QUIT, List.of())))));
+            while (true) {
+                Request r = requests.take();
+                if (r.action() == MissingPanel.Action.QUIT) {
+                    return false;
+                }
+                if (r.action() == MissingPanel.Action.RETRY) {
+                    return true;
+                }
+            }
         }
 
         private ScanResult scanInMissingPanel() {
