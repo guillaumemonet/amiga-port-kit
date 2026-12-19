@@ -17,7 +17,6 @@ import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
 import fr.eloane.kit.display.PadMixer;
-import fr.eloane.kit.display.ThreadedGame;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
@@ -128,9 +127,7 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
         if (dm != null) {
             dm.unregisterDisplayListener(displays);
         }
-        if (game instanceof ThreadedGame t) {
-            t.close();
-        }
+        game.close();
         super.onDetachedFromWindow();
     }
 

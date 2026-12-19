@@ -47,10 +47,10 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.5.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.5.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.5.0")                  // Android (with the launcher)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.5.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.6.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.6.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.6.0")                  // Android (with the launcher)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.6.0"))            // synthetic ADFs
 }
 ```
 
@@ -232,6 +232,13 @@ changes the rendering. A game running on its own thread goes through `ThreadedGa
 (`present` / `waitFrame`). For tests, `-Dkit.screenshot=<file.png>` saves picture
 `-Dkit.screenshot.after` (300) and closes.
 
+**Mouse** (since 0.6.0): `w.bindMouse(Mouse.LEFT, Button.FIRE)` makes a mouse button hold a pad
+button, like a key; `w.mouse()` gives the buttons, the pointer in the game's picture pixels
+(`inside()`, `x()`, `y()`, whatever the rendering and the scaling) and the relative motion
+(`takeMotion()`, `takeWheel()`, readable from the game's thread); `w.grabMouse(true)` captures the
+mouse at the first click (hidden pointer, raw motion, for aiming in 3D games; that click does not
+reach the game) until the window loses the focus (Alt+Tab) or `releaseMouse()`.
+
 Android (`kit-display-android`):
 
 ```java
@@ -251,10 +258,10 @@ Demos: `./gradlew :kit-display-desktop:demo` (moving test pattern) and the `demo
    and, only if the rights holders have released the data, `download.license` (`freeware` or
    `permission`) and `download.files`.
 2. Desktop: `includeBuild("../../amiga-port-kit")` in `settings.gradle(.kts)`, the
-   `fr.eloane.kit:kit-launcher-desktop:0.5.0` dependency, and `config_adf.json` copied into the
+   `fr.eloane.kit:kit-launcher-desktop:0.6.0` dependency, and `config_adf.json` copied into the
    resources: `tasks.named('processResources') { from('config_adf.json') }`. `main` calls
    `PortLauncher.launch(...)` before opening the game window.
-3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:0.5.0` dependency,
+3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:0.6.0` dependency,
    `config_adf.json` copied into the assets, `PortLauncherActivity` as the launcher activity (the
    game activity is no longer exported) and `PortDisks.get(this)` in the game. For the assets, in
    Groovy:

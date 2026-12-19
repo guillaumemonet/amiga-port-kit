@@ -21,4 +21,8 @@ public interface Game {
      */
     default void pace(double stepsPerSecond) {
     }
+
+    /** L'affichage se ferme (fenêtre fermée, activité détruite) : le jeu arrête son fil s'il en a un. */
+    default void close() {
+    }
 }

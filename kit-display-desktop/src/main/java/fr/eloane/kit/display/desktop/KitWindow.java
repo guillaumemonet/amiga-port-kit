@@ -8,8 +8,8 @@ import fr.eloane.kit.display.Frame;
 import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.Mouse;
 import fr.eloane.kit.display.PadMixer;
-import fr.eloane.kit.display.ThreadedGame;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -33,6 +33,11 @@ import org.lwjgl.opengl.GLCapabilities;
  *
  * <p>Touches du kit : F11 ou Alt+Entrée pour le plein écran, F12 pour changer de rendu. Par
  * défaut les flèches sont les directions et Ctrl le tir ; {@link #bind} en ajoute d'autres.
+ *
+ * <p>Souris : {@link #bindMouse} fait tenir un bouton de la manette par un bouton de la souris,
+ * {@link #mouse()} donne les boutons, le pointeur sur l'image du jeu et le déplacement relatif ;
+ * {@link #grabMouse} capture la souris au premier clic (visée des jeux en 3D), jusqu'à la perte
+ * du focus (Alt+Tab) ou {@link #releaseMouse}.
  * Les réglages viennent de {@code ~/.amiga-ports/<id>/display.properties} (écran « Options » du
  * lanceur) et y retournent quand ils changent pendant le jeu.
  *
@@ -59,7 +64,20 @@ public final class KitWindow {
     private final PadMixer pad = new PadMixer();
     private final Map<Integer, Button> bindings = new HashMap<>();
     private final Set<Integer> heldKeys = new HashSet<>();
+    /** Toutes les touches enfoncées et leur scancode, pour les relâcher à la perte du focus. */
+    private final Map<Integer, Integer> downKeys = new HashMap<>();
+    private volatile boolean closeRequested;
     private final Gamepads gamepads = new Gamepads();
+    private final Mouse mouse = new Mouse();
+    private final Map<Integer, Button> mouseBindings = new HashMap<>();
+    private boolean grab;
+    private boolean grabbed;
+    private boolean hasCursor;
+    private double cursorX;
+    private double cursorY;
+    /** Dernière image dessinée : {largeur, hauteur} et sa place {x, y, l, h} dans la sortie. */
+    private int[] lastFrame = {0, 0};
+    private int[] lastPlace = {0, 0, 0, 0};
     private KeyListener listener = (key, scancode, pressed, mods) -> { };
     private long window;
     private GpuInfo gpu;
@@ -111,6 +129,53 @@ public final class KitWindow {
         return this;
     }
 
+    /** Lie un bouton de la souris ({@link Mouse#LEFT}, {@link Mouse#RIGHT}…) à un bouton de la manette. */
+    public KitWindow bindMouse(int button, Button b) {
+        mouseBindings.put(button, b);
+        return this;
+    }
+
+    /** La souris : boutons, pointeur sur l'image du jeu, déplacement relatif. */
+    public Mouse mouse() {
+        return mouse;
+    }
+
+    /**
+     * Capture la souris au prochain clic dans la fenêtre (pointeur caché, déplacement brut) ; ce
+     * clic-là ne va pas au jeu. {@code false} la relâche et ne la capture plus. À appeler sur le
+     * fil de la fenêtre, avant {@link #run} ou depuis {@link Game#step}.
+     */
+    public KitWindow grabMouse(boolean on) {
+        grab = on;
+        if (!on) {
+            releaseMouse();
+        }
+        return this;
+    }
+
+    /** Relâche la souris capturée ; elle le sera de nouveau au prochain clic si {@link #grabMouse} est actif. */
+    public void releaseMouse() {
+        if (grabbed) {
+            grabbed = false;
+            mouse.captured(false);
+            glfwSetInputMode(window, GLFW_CURSOR, fullscreen ? GLFW_CURSOR_HIDDEN : GLFW_CURSOR_NORMAL);
+            if (glfwRawMouseMotionSupported()) {
+                glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_FALSE);
+            }
+            hasCursor = false;
+        }
+    }
+
+    private void captureMouse() {
+        grabbed = true;
+        mouse.captured(true);
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        if (glfwRawMouseMotionSupported()) {
+            glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+        }
+        hasCursor = false;
+    }
+
     public KitWindow onKey(KeyListener l) {
         listener = l;
         return this;
@@ -129,9 +194,9 @@ public final class KitWindow {
         return gpu;
     }
 
-    /** Demande la fermeture (depuis n'importe quel fil) : {@link #run} rend la main. */
+    /** Demande la fermeture (depuis n'importe quel fil, même après) : {@link #run} rend la main. */
     public void close() {
-        glfwSetWindowShouldClose(window, true);
+        closeRequested = true;
     }
 
     /**
@@ -186,10 +251,25 @@ public final class KitWindow {
         glfwSetCharCallback(window, (win, codepoint) -> listener.character(codepoint));
         glfwSetWindowFocusCallback(window, (win, focused) -> {
             if (!focused) {
+                // le jeu ne verra pas les relâchements : on les lui donne (Alt d'un Alt+Tab…)
+                Map<Integer, Integer> down = new HashMap<>(downKeys);
+                downKeys.clear();
                 heldKeys.clear();
+                down.forEach((key, scancode) -> listener.key(key, scancode, false, 0));
+                mouse.release();
+                releaseMouse();
                 pad.set(PadMixer.KEYBOARD, 0);
             }
         });
+        glfwSetMouseButtonCallback(window, (win, button, action, mods) -> onMouseButton(button, action));
+        glfwSetCursorPosCallback(window, (win, x, y) -> onCursor(x, y));
+        glfwSetCursorEnterCallback(window, (win, entered) -> {
+            if (!entered && !grabbed) {
+                hasCursor = false;
+                mouse.position(-1, -1);
+            }
+        });
+        glfwSetScrollCallback(window, (win, dx, dy) -> mouse.wheel(dy));
         if (settings.fullscreen()) {
             setFullscreen(true);
         }
@@ -221,7 +301,7 @@ public final class KitWindow {
         int[] fh = new int[1];
         double pace = 0;
         try {
-            while (!glfwWindowShouldClose(window)) {
+            while (!glfwWindowShouldClose(window) && !closeRequested) {
                 glfwPollEvents();
                 pad.set(PadMixer.GAMEPAD, settings.gamepads() ? gamepads.poll() : 0);
                 int steps = pacer.stepsDue(refreshRate(), System.nanoTime());
@@ -235,6 +315,10 @@ public final class KitWindow {
                 Frame f = game.frame();
                 glfwGetFramebufferSize(window, fw, fh);
                 presenter.draw(f, fw[0], fh[0], settings, geometry);
+                if (f != null) {
+                    lastFrame = new int[] {f.width(), f.height()};
+                    lastPlace = geometry.place(f.width(), f.height(), fw[0], fh[0], settings);
+                }
                 if (++pictures == SHOT_AFTER && SHOT != null) {
                     Screenshot.save(fw[0], fh[0], java.nio.file.Path.of(SHOT));
                     glfwSetWindowShouldClose(window, true);
@@ -243,9 +327,7 @@ public final class KitWindow {
                 pacer.swapped(System.nanoTime());
             }
         } finally {
-            if (game instanceof ThreadedGame t) {
-                t.close();
-            }
+            game.close();
             glfwDestroyWindow(window);
             glfwTerminate();
         }
@@ -326,10 +408,14 @@ public final class KitWindow {
             long monitor = chosenMonitor();
             int[] mode = fullscreenMode(monitor);
             glfwSetWindowMonitor(window, monitor, 0, 0, mode[0], mode[1], mode[2]);
-            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+            if (!grabbed) {
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN);
+            }
         } else {
             glfwSetWindowMonitor(window, 0, windowed[0], windowed[1], windowed[2], windowed[3], GLFW_DONT_CARE);
-            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+            if (!grabbed) {
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+            }
         }
         glfwSwapInterval(1);
         refreshCheckedAt = 0;
@@ -380,6 +466,11 @@ public final class KitWindow {
             return;
         }
         boolean pressed = action == GLFW_PRESS;
+        if (pressed) {
+            downKeys.put(key, scancode);
+        } else {
+            downKeys.remove(key);
+        }
         if (key == GLFW_KEY_F11 || key == GLFW_KEY_ENTER && (mods & GLFW_MOD_ALT) != 0) {
             if (pressed) {
                 setFullscreen(!fullscreen);
@@ -404,15 +495,67 @@ public final class KitWindow {
             } else {
                 heldKeys.remove(key);
             }
-            int bits = 0;
-            for (int k : heldKeys) {
-                Button b = bindings.get(k);
-                if (b != null) {
-                    bits |= b.bit();
-                }
-            }
-            pad.set(PadMixer.KEYBOARD, bits);
+            updateKeyboard();
         }
         listener.key(key, scancode, pressed, mods);
+    }
+
+    /** Boutons de la manette tenus par le clavier et la souris. */
+    private void updateKeyboard() {
+        int bits = 0;
+        for (int k : heldKeys) {
+            Button b = bindings.get(k);
+            if (b != null) {
+                bits |= b.bit();
+            }
+        }
+        for (Map.Entry<Integer, Button> e : mouseBindings.entrySet()) {
+            if (mouse.held(e.getKey())) {
+                bits |= e.getValue().bit();
+            }
+        }
+        pad.set(PadMixer.KEYBOARD, bits);
+    }
+
+    // ------------------------------------------------------------------ souris
+
+    private void onMouseButton(int button, int action) {
+        boolean down = action == GLFW_PRESS;
+        if (down && grab && !grabbed) {
+            captureMouse();
+            return;
+        }
+        if (!down && !mouse.held(button)) {
+            return;
+        }
+        mouse.button(button, down);
+        updateKeyboard();
+    }
+
+    private void onCursor(double x, double y) {
+        if (hasCursor) {
+            mouse.moved(x - cursorX, y - cursorY);
+        }
+        hasCursor = true;
+        cursorX = x;
+        cursorY = y;
+        if (grabbed) {
+            return;
+        }
+        // fenêtre -> pixels de la sortie (écrans à haute densité) -> pixels de l'image du jeu
+        int[] ww = new int[1];
+        int[] wh = new int[1];
+        int[] fw = new int[1];
+        int[] fh = new int[1];
+        glfwGetWindowSize(window, ww, wh);
+        glfwGetFramebufferSize(window, fw, fh);
+        double ox = ww[0] > 0 ? x * fw[0] / ww[0] : x;
+        double oy = wh[0] > 0 ? y * fh[0] / wh[0] : y;
+        int[] r = lastPlace;
+        if (r[2] <= 0 || r[3] <= 0 || ox < r[0] || oy < r[1] || ox >= r[0] + r[2] || oy >= r[1] + r[3]) {
+            mouse.position(-1, -1);
+        } else {
+            mouse.position((ox - r[0]) * lastFrame[0] / r[2], (oy - r[1]) * lastFrame[1] / r[3]);
+        }
     }
 }

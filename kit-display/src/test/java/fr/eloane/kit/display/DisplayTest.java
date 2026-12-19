@@ -162,4 +162,23 @@ class DisplayTest {
         game.join(2000);
         assertFalse(game.isAlive());
     }
+
+    @Test
+    void mouseAccumulatesMotionAndButtons() {
+        Mouse m = new Mouse();
+        m.moved(3, -2);
+        m.moved(1.5, 4);
+        assertArrayEquals(new double[] {4.5, 2}, m.takeMotion());
+        assertArrayEquals(new double[] {0, 0}, m.takeMotion());
+        m.button(Mouse.RIGHT, true);
+        assertTrue(m.held(Mouse.RIGHT));
+        assertFalse(m.held(Mouse.LEFT));
+        m.position(10.7, 20.2);
+        assertTrue(m.inside());
+        assertEquals(10, m.x());
+        m.captured(true);
+        assertFalse(m.inside());
+        m.release();
+        assertEquals(0, m.buttons());
+    }
 }
