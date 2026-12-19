@@ -24,7 +24,7 @@ No game data is provided: players bring their own files. The ports are never mon
 | Module | Role | Platform |
 |---|---|---|
 | `kit-adf` | disk image and LHA archive reading | Java 17, Android 8+ |
-| `kit-data` | `config_adf.json`, search, identification, import, download | Java 17, Android 8+ |
+| `kit-data` | `config_adf.json`, search, identification, import, download, in-memory disk volume | Java 17, Android 8+ |
 | `kit-launcher-desktop` | desktop start-up screen | Java 17 (Swing) |
 | `kit-launcher-android` | Android start-up activity | Android 8+ (API 26) |
 | `demo-android` | demo application | Android |
@@ -41,9 +41,9 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.2.1")                 // desktop
-    implementation("fr.eloane.kit:kit-launcher-android:0.2.1")                 // Android
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.2.1"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.3.0")                 // desktop
+    implementation("fr.eloane.kit:kit-launcher-android:0.3.0")                 // Android
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.3.0"))            // synthetic ADFs
 }
 ```
 
@@ -116,6 +116,27 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
   given, then the result is imported and identified like a manual import. The "Download" button
   then replaces the page button.
 
+## Reading the disks like a folder (`MemoryVolume`)
+
+A game that reads its data with `java.nio.file` (`Files.readAllBytes`, `Files.list`,
+`Files.walk`…) can read it **straight from the disks**, without extracting anything:
+`fr.eloane.kit.data.vfs.MemoryVolume` mounts the disks in memory, read-only, as a `Path`.
+
+```java
+List<Adf> order = List.of(disks.disk("disk3").get(), disks.disk("disk2").get());
+Path root = MemoryVolume.mount("game", order,
+        (path, data) -> MyDepacker.isPacked(data) ? MyDepacker.unpack(data) : data);
+byte[] level = Files.readAllBytes(root.resolve("levels/level_a/map.bin"));
+```
+
+- A disk mounted later replaces the files with the same path (an installer's copy order).
+- Names are case-insensitive, as under AmigaDOS (`Includes` and `includes` are the same folder);
+  listings use the first spelling seen.
+- The function, if given, transforms each file once at mount time (unpacking, for instance).
+- A volume path has no `java.io.File`: read with `Files.newByteChannel` rather than
+  `RandomAccessFile`. Writing throws `ReadOnlyFileSystemException`; `Files.copy` to the real disk
+  works (copy-on-write for saves).
+
 ## Desktop
 
 ```java
@@ -164,10 +185,10 @@ Direct download (`download.files`) is only offered if the app declares
    and, only if the rights holders have released the data, `download.license` (`freeware` or
    `permission`) and `download.files`.
 2. Desktop: `includeBuild("../../amiga-port-kit")` in `settings.gradle(.kts)`, the
-   `fr.eloane.kit:kit-launcher-desktop:0.2.1` dependency, and `config_adf.json` copied into the
+   `fr.eloane.kit:kit-launcher-desktop:0.3.0` dependency, and `config_adf.json` copied into the
    resources: `tasks.named('processResources') { from('config_adf.json') }`. `main` calls
    `PortLauncher.launch(...)` before opening the game window.
-3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-launcher-android:0.2.1` dependency,
+3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-launcher-android:0.3.0` dependency,
    `config_adf.json` copied into the assets, `PortLauncherActivity` as the launcher activity (the
    game activity is no longer exported) and `PortDisks.get(this)` in the game. For the assets, in
    Groovy:

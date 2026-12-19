@@ -25,7 +25,7 @@ jamais monétisés.
 | Module | Rôle | Plateforme |
 |---|---|---|
 | `kit-adf` | lecture des images de disquettes et des archives LHA | Java 17, Android 8+ |
-| `kit-data` | `config_adf.json`, recherche, identification, import, téléchargement | Java 17, Android 8+ |
+| `kit-data` | `config_adf.json`, recherche, identification, import, téléchargement, volume des disquettes en mémoire | Java 17, Android 8+ |
 | `kit-launcher-desktop` | écran de démarrage desktop | Java 17 (Swing) |
 | `kit-launcher-android` | activité de démarrage Android | Android 8+ (API 26) |
 | `demo-android` | application de démonstration | Android |
@@ -43,9 +43,9 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.2.1")                 // desktop
-    implementation("fr.eloane.kit:kit-launcher-android:0.2.1")                 // Android
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.2.1"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.3.0")                 // desktop
+    implementation("fr.eloane.kit:kit-launcher-android:0.3.0")                 // Android
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.3.0"))            // ADF synthétiques
 }
 ```
 
@@ -120,6 +120,30 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
   les disquettes obtenues sont importées et identifiées comme un import manuel. Le bouton
   « Télécharger » remplace alors celui de la page.
 
+## Lire les disquettes comme un dossier (`MemoryVolume`)
+
+Un jeu qui lit ses données avec `java.nio.file` (`Files.readAllBytes`, `Files.list`,
+`Files.walk`…) peut les lire **directement sur les disquettes**, sans rien extraire :
+`fr.eloane.kit.data.vfs.MemoryVolume` monte les disquettes en mémoire, en lecture seule, sous
+forme de `Path`.
+
+```java
+List<Adf> ordre = List.of(disks.disk("disk3").get(), disks.disk("disk2").get());
+Path racine = MemoryVolume.mount("jeu", ordre,
+        (chemin, data) -> MonDepacker.isPacked(data) ? MonDepacker.unpack(data) : data);
+byte[] niveau = Files.readAllBytes(racine.resolve("levels/level_a/map.bin"));
+```
+
+- Une disquette montée plus tard remplace les fichiers de même chemin (l'ordre de copie d'un
+  installeur).
+- Les noms ignorent la casse, comme sous AmigaDOS (`Includes` et `includes` sont le même
+  dossier) ; les listes gardent la première orthographe vue.
+- La fonction, si elle est donnée, transforme chaque fichier une fois, au montage (dépaquetage,
+  par exemple).
+- Un chemin du volume n'a pas de `java.io.File` : lire avec `Files.newByteChannel` plutôt que
+  `RandomAccessFile`. Écrire lève `ReadOnlyFileSystemException` ; `Files.copy` vers le vrai disque
+  fonctionne (copie sur écriture pour les sauvegardes).
+
 ## Desktop
 
 ```java
@@ -168,10 +192,10 @@ Le téléchargement direct (`download.files`) n'est proposé que si l'applicatio
    et, seulement si les ayants droit ont libéré les disquettes, `download.license` (`freeware` ou
    `permission`) et `download.files`.
 2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
-   `fr.eloane.kit:kit-launcher-desktop:0.2.1`, et `config_adf.json` copié dans les ressources :
+   `fr.eloane.kit:kit-launcher-desktop:0.3.0`, et `config_adf.json` copié dans les ressources :
    `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
    `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
-3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-launcher-android:0.2.1`,
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-launcher-android:0.3.0`,
    `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
    (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
    en Groovy :
