@@ -188,6 +188,12 @@ Direct download (`download.files`) is only offered if the app declares
 
 ## Display and controls
 
+| Android, Amiga 1200 theme (default) | The four console themes |
+|---|---|
+| ![Amiga 1200 touch pad](docs/screenshots/pad-a1200.png) | ![Amiga 1200, Workbench 1.3, CD32, Copper neon](docs/screenshots/pad-themes.png) |
+| **See-through** buttons over a full screen picture | **Options** screen (desktop launcher) |
+| ![See-through touch pad](docs/screenshots/pad-glass.png) | ![Options](docs/screenshots/options-desktop.png) |
+
 Since 0.4.0 the kit also shows the game, on desktop and on Android, with the same code for the pace
 and the renderings:
 

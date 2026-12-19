@@ -195,6 +195,12 @@ Le téléchargement direct (`download.files`) n'est proposé que si l'applicatio
 
 ## Affichage et commandes
 
+| Android, thème Amiga 1200 (par défaut) | Les quatre thèmes console |
+|---|---|
+| ![Pad tactile Amiga 1200](docs/screenshots/pad-a1200.png) | ![Amiga 1200, Workbench 1.3, CD32, Copper néon](docs/screenshots/pad-themes.png) |
+| Boutons **transparents** sur l'image en plein écran | Écran **« Options »** (lanceur desktop) |
+| ![Pad tactile transparent](docs/screenshots/pad-glass.png) | ![Options](docs/screenshots/options-desktop.png) |
+
 Depuis la 0.4.0, le kit affiche aussi le jeu, sur desktop et sur Android, avec le même code pour le
 rythme et les rendus :
 
