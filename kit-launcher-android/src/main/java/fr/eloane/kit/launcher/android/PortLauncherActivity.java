@@ -160,10 +160,15 @@ public class PortLauncherActivity extends Activity {
      * écoulé rapporté à la durée minimale : elle se remplit régulièrement même quand la recherche
      * est instantanée, et n'arrive au bout que lorsque tout est prêt.
      */
+    /** Ressource du format {@code "files"} (dossier de fichiers) ou des disquettes. */
+    private int res(int disks, int files) {
+        return config != null && config.data().usesFiles() ? files : disks;
+    }
+
     private void startSplashScan() {
         long start = SystemClock.uptimeMillis();
         long min = minSplashMs();
-        statusText = getString(R.string.kit_searching);
+        statusText = getString(res(R.string.kit_searching, R.string.kit_files_searching));
         Runnable frame = new Runnable() {
             @Override
             public void run() {
@@ -181,7 +186,7 @@ public class PortLauncherActivity extends Activity {
         worker.execute(() -> {
             ScanResult r = new DiskScanner(config, dirs).scan((f, name) -> {
                 work = (float) f * 0.999f;
-                statusText = name.isEmpty() ? getString(R.string.kit_searching) : getString(R.string.kit_reading, name);
+                statusText = name.isEmpty() ? getString(res(R.string.kit_searching, R.string.kit_files_searching)) : getString(R.string.kit_reading, name);
             });
             work = 1f;
             statusText = r.complete() ? getString(R.string.kit_ready) : "";
@@ -226,9 +231,9 @@ public class PortLauncherActivity extends Activity {
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         col.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
 
-        col.addView(spaced(text(21, R.color.kit_text, Typeface.BOLD), getString(R.string.kit_missing_title), 12));
-        col.addView(spaced(text(14, R.color.kit_text, Typeface.NORMAL), getString(R.string.kit_missing_intro, config.game()), 8));
-        String missing = r.missing().isEmpty() ? getString(R.string.kit_missing_none)
+        col.addView(spaced(text(21, R.color.kit_text, Typeface.BOLD), getString(res(R.string.kit_missing_title, R.string.kit_files_missing_title)), 12));
+        col.addView(spaced(text(14, R.color.kit_text, Typeface.NORMAL), getString(res(R.string.kit_missing_intro, R.string.kit_files_missing_intro), config.game()), 8));
+        String missing = r.missing().isEmpty() ? getString(res(R.string.kit_missing_none, R.string.kit_files_missing_none))
                 : getString(R.string.kit_missing_list, r.missing().stream().map(PortConfig.DiskSpec::label)
                         .collect(Collectors.joining(", ")));
         col.addView(spaced(text(14, R.color.kit_missing, Typeface.BOLD), missing, 6));
@@ -246,19 +251,32 @@ public class PortLauncherActivity extends Activity {
             desc = (download.description().trim().isEmpty() ? "" : download.description() + " — ") + host;
         }
         if (direct) {
-            col.addView(button(getString(R.string.kit_fetch), true, v -> fetch(download)), buttonParams(16));
+            col.addView(button(getString(res(R.string.kit_fetch, R.string.kit_files_fetch)), true, v -> fetch(download)), buttonParams(16));
             col.addView(spaced(text(12, R.color.kit_muted, Typeface.NORMAL), desc, 6));
         }
         if (config.data().localImport()) {
             col.addView(button(getString(R.string.kit_import), !direct, v -> pickFiles()), buttonParams(direct ? 12 : 16));
         }
         if (download != null && !direct) {
-            col.addView(button(getString(R.string.kit_download), !config.data().localImport(), v -> openDownload(download)),
+            col.addView(button(getString(R.string.kit_download), !config.data().localImport(), v -> openDownload(download.url())),
                     buttonParams(10));
             col.addView(spaced(text(12, R.color.kit_muted, Typeface.NORMAL), desc, 6));
         }
+        if (download != null && download.sources().isPresent()) {
+            // lien vers les sources officielles (licence libre, données comprises)
+            java.net.URI src = download.sources().get();
+            TextView link = text(13, R.color.kit_cyan, Typeface.NORMAL);
+            link.setPaintFlags(link.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            link.setOnClickListener(v -> openDownload(src));
+            col.addView(spaced(link, getString(R.string.kit_sources, src.getHost() + src.getPath()), 10));
+        }
         col.addView(button(getString(R.string.kit_retry), false, v -> rescan(null)), buttonParams(10));
         col.addView(button(getString(R.string.kit_quit), false, v -> finish()), buttonParams(10));
+        // le studio, sur chaque portage (pas de don dans le jeu : seulement un lien vers son site)
+        java.net.URI studio = java.net.URI.create(getString(R.string.kit_studio_url));
+        TextView studioLink = text(12, R.color.kit_muted, Typeface.NORMAL);
+        studioLink.setOnClickListener(v -> openDownload(studio));
+        col.addView(spaced(studioLink, getString(R.string.kit_studio, studio.getHost()), 16));
         if (dirs.search().size() > 1) {
             col.addView(spaced(text(12, R.color.kit_muted, Typeface.NORMAL),
                     getString(R.string.kit_copy_hint, dirs.search().get(1).toString()), 16));
@@ -304,7 +322,7 @@ public class PortLauncherActivity extends Activity {
     private void importUris(List<Uri> uris) {
         setBusy(true);
         worker.execute(() -> {
-            DiskImporter importer = new DiskImporter(dirs.storage());
+            DiskImporter importer = new DiskImporter(dirs.storage(), config);
             int written = 0;
             List<String> problems = new ArrayList<>();
             for (int k = 0; k < uris.size(); k++) {
@@ -327,7 +345,7 @@ public class PortLauncherActivity extends Activity {
                     problems.add(name + " : " + e.getMessage());
                 }
             }
-            String msg = written == 0 ? getString(R.string.kit_nothing_imported) : getResources().getQuantityString(R.plurals.kit_imported, written, written);
+            String msg = written == 0 ? getString(res(R.string.kit_nothing_imported, R.string.kit_files_nothing_imported)) : getResources().getQuantityString(res(R.plurals.kit_imported, R.plurals.kit_files_imported), written, written);
             if (!problems.isEmpty()) {
                 msg += "\n" + problems.stream().limit(3).collect(Collectors.joining("\n"));
             }
@@ -340,7 +358,7 @@ public class PortLauncherActivity extends Activity {
     private void fetch(PortConfig.Download d) {
         setBusy(true);
         worker.execute(() -> {
-            DiskImporter.Result r = new DiskDownloader(dirs.storage(), "amiga-port-kit (" + config.id() + ")")
+            DiskImporter.Result r = new DiskDownloader(dirs.storage(), "amiga-port-kit (" + config.id() + ")", config)
                     .download(d.files(), (f, name) -> main.post(() -> {
                         strip.setFraction((float) f);
                         if (!name.isEmpty()) {
@@ -348,8 +366,8 @@ public class PortLauncherActivity extends Activity {
                         }
                     }));
             int written = r.written().size();
-            String msg = written > 0 ? getResources().getQuantityString(R.plurals.kit_imported, written, written)
-                    : getString(r.problems().isEmpty() ? R.string.kit_nothing_imported : R.string.kit_fetch_failed);
+            String msg = written > 0 ? getResources().getQuantityString(res(R.plurals.kit_imported, R.plurals.kit_files_imported), written, written)
+                    : getString(r.problems().isEmpty() ? res(R.string.kit_nothing_imported, R.string.kit_files_nothing_imported) : R.string.kit_fetch_failed);
             if (!r.problems().isEmpty()) {
                 msg += "\n" + r.problems().stream().limit(3).collect(Collectors.joining("\n"));
             }
@@ -378,15 +396,15 @@ public class PortLauncherActivity extends Activity {
         });
     }
 
-    private void openDownload(PortConfig.Download d) {
+    private void openDownload(java.net.URI url) {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(d.url().toString())));
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())));
         } catch (ActivityNotFoundException e) {
             ClipboardManager cb = getSystemService(ClipboardManager.class);
             if (cb != null) {
-                cb.setPrimaryClip(ClipData.newPlainText("url", d.url().toString()));
+                cb.setPrimaryClip(ClipData.newPlainText("url", url.toString()));
             }
-            info.setText(getString(R.string.kit_browser_failed, d.url().toString()));
+            info.setText(getString(R.string.kit_browser_failed, url.toString()));
         }
     }
 

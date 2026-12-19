@@ -17,7 +17,18 @@
       "type": "object",
       "properties": {
         "required": { "type": "boolean", "default": true, "description": "Le jeu ne peut pas démarrer sans ses disquettes." },
-        "format": { "enum": ["ADF", "none"], "default": "ADF", "description": "none : jeu sans disquette (logo seulement)." },
+        "format": { "enum": ["ADF", "files", "none"], "default": "ADF", "description": "files : dossier de fichiers tiré d'archives LHA ou ZIP (voir files) ; none : jeu sans disquette (logo seulement)." },
+        "files": {
+          "type": "object",
+          "description": "Format files : dossier des données attendu.",
+          "required": ["required"],
+          "properties": {
+            "dir": { "type": "string", "description": "Nom du dossier des données (cherché à la racine d'un dossier de recherche ou un niveau plus bas). Vide : la racine." },
+            "required": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Fichiers, relatifs au dossier des données, qui doivent tous exister." },
+            "extract": { "type": "array", "items": { "type": "string" }, "description": "Débuts de chemins à extraire des archives. Vide : tout." }
+          },
+          "additionalProperties": false
+        },
         "localImport": { "type": "boolean", "default": true, "description": "L'utilisateur peut importer ses fichiers." },
         "disks": {
           "type": "array",
@@ -51,9 +62,19 @@
             "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
             "type": { "type": "string", "default": "external" },
             "description": { "type": "string" },
+            "license": {
+              "enum": ["freeware", "permission", "commercial", "unknown"],
+              "default": "unknown",
+              "description": "Droit de diffuser les disquettes. Le téléchargement direct (files) n'est proposé que pour freeware (libérées par les ayants droit) ou permission (accord écrit) ; sinon seule la page est proposée."
+            },
+            "sources": {
+              "type": "string",
+              "pattern": "^https?://",
+              "description": "Sources officielles du jeu publiées par les ayants droit (par exemple sous GPL, avec les données) : lien affiché sous la description."
+            },
             "files": {
               "type": "array",
-              "description": "Fichiers que le lanceur télécharge lui-même (ADF, ADZ ou ZIP de disquettes). Les disquettes obtenues sont identifiées d'après data.disks.",
+              "description": "Fichiers que le lanceur télécharge lui-même (ADF, ADZ ou ZIP de disquettes), seulement si license vaut freeware ou permission. Les disquettes obtenues sont identifiées d'après data.disks.",
               "items": {
                 "oneOf": [
                   { "type": "string", "pattern": "^https?://" },

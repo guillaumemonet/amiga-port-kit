@@ -37,14 +37,22 @@ public final class DiskDownloader {
 
     private final Path storage;
     private final String userAgent;
+    /** Configuration du portage (format des données) ; null : disquettes. */
+    private final PortConfig config;
 
     /**
      * @param storage   dossier de stockage des disquettes ({@link DataDirs#storage()})
      * @param userAgent identification envoyée aux serveurs, par exemple {@code "demo-java"}
      */
     public DiskDownloader(Path storage, String userAgent) {
+        this(storage, userAgent, null);
+    }
+
+    /** Téléchargement selon le format du portage (archives décompressées pour le format {@code "files"}). */
+    public DiskDownloader(Path storage, String userAgent, PortConfig config) {
         this.storage = storage;
         this.userAgent = userAgent;
+        this.config = config;
     }
 
     /**
@@ -57,12 +65,19 @@ public final class DiskDownloader {
         List<Path> written = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         int skipped = 0;
-        DiskImporter importer = new DiskImporter(storage);
+        DiskImporter importer = config != null ? new DiskImporter(storage, config) : new DiskImporter(storage);
+        boolean gameFiles = config != null && config.data().usesFiles();
+        java.util.Set<String> done = gameFiles ? GameFiles.extracted(storage) : java.util.Set.of();
         int n = files.size();
         for (int i = 0; i < n; i++) {
             PortConfig.DownloadFile f = files.get(i);
             int index = i;
             String label = f.url().getHost();
+            String last = base(f.url().getPath() == null ? "" : f.url().getPath());
+            if (gameFiles && done.contains(last)) {
+                skipped++;                                 // archive déjà décompressée : reprise
+                continue;
+            }
             Path tmp = null;
             try {
                 Files.createDirectories(storage);

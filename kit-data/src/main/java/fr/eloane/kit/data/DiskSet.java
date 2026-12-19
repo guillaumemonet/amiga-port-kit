@@ -2,6 +2,7 @@ package fr.eloane.kit.data;
 
 import fr.eloane.kit.adf.Adf;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
@@ -9,8 +10,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Les disquettes d'un portage, identifiées d'après {@code config_adf.json}. C'est ce que le
- * lanceur remet au jeu.
+ * Les disquettes d'un portage, identifiées d'après {@code config_adf.json}, ou son dossier de
+ * fichiers (format {@code "files"} : voir {@link #root()}). C'est ce que le lanceur remet au jeu.
  *
  * <pre>{@code
  * byte[] level = disks.read("disk2:levels/level1.bin");   // disquette précise
@@ -37,9 +38,26 @@ public final class DiskSet {
     private static final DiskSet EMPTY = new DiskSet(List.of());
 
     private final List<Disk> disks;
+    /** Dossier des données, pour le format {@code "files"} ; null sinon. */
+    private final Path root;
 
     DiskSet(List<Disk> disks) {
+        this(disks, null);
+    }
+
+    private DiskSet(List<Disk> disks, Path root) {
         this.disks = List.copyOf(disks);
+        this.root = root;
+    }
+
+    /** Dossier de fichiers d'origine (format {@code "files"}). */
+    public static DiskSet files(Path root) {
+        return new DiskSet(List.of(), root.toAbsolutePath().normalize());
+    }
+
+    /** Dossier des données du format {@code "files"}, où le jeu lit ses fichiers. */
+    public Optional<Path> root() {
+        return Optional.ofNullable(root);
     }
 
     /** Aucun disque : jeu sans disquette, ou données facultatives absentes. */
@@ -52,7 +70,7 @@ public final class DiskSet {
     }
 
     public boolean isEmpty() {
-        return disks.isEmpty();
+        return disks.isEmpty() && root == null;
     }
 
     public int size() {
@@ -75,6 +93,9 @@ public final class DiskSet {
      * préfixe ne désigne aucune disquette, toutes les disquettes sont essayées dans l'ordre.
      */
     public byte[] read(String path) throws IOException {
+        if (root != null) {
+            return Files.readAllBytes(inRoot(path));
+        }
         Optional<Adf> adf = locate(path);
         if (!adf.isPresent()) {
             throw new NoSuchFileException(path, null, "absent de toutes les disquettes");
@@ -85,6 +106,9 @@ public final class DiskSet {
     /** Vrai si un fichier existe sur l'une des disquettes (même règle de préfixe que {@link #read}). */
     public boolean exists(String path) {
         try {
+            if (root != null) {
+                return Files.isRegularFile(inRoot(path));
+            }
             return locate(path).isPresent();
         } catch (IOException e) {
             return false;
@@ -113,6 +137,15 @@ public final class DiskSet {
         return Optional.empty();
     }
 
+    /** Fichier du dossier des données ; refuse de sortir du dossier. */
+    private Path inRoot(String path) throws IOException {
+        Path p = root.resolve(stripPrefix(path).replace('\\', '/')).normalize();
+        if (!p.startsWith(root)) {
+            throw new NoSuchFileException(path, null, "hors du dossier des données");
+        }
+        return p;
+    }
+
     private static String stripPrefix(String path) {
         int colon = path.indexOf(':');
         return colon >= 0 ? path.substring(colon + 1) : path;
@@ -120,6 +153,9 @@ public final class DiskSet {
 
     @Override
     public String toString() {
+        if (root != null) {
+            return "DiskSet[" + root + "]";
+        }
         return "DiskSet" + disks.stream().map(d -> d.id() + "=" + d.adf().name()).collect(Collectors.toList());
     }
 }

@@ -92,6 +92,7 @@ public final class PortLauncher {
             throw new IllegalStateException("PortLauncher.launch() bloque : ne pas l'appeler depuis le thread Swing");
         }
         DataDirs dirs = options.dirs() != null ? options.dirs() : DataDirs.desktop(config);
+        Theme.useFiles(config.data().usesFiles());
         if (GraphicsEnvironment.isHeadless()) {
             return headless(config, dirs);
         }
@@ -107,7 +108,8 @@ public final class PortLauncher {
         ScanResult r = new DiskScanner(config, dirs).scan(Progress.NONE);
         if (!r.complete()) {
             String url = config.data().download().map(d -> " ; téléchargement : " + d.url()).orElse("");
-            throw new IllegalStateException(config.game() + " : disquettes introuvables dans " + dirs.search()
+            String what = config.data().usesFiles() ? "fichiers du jeu" : "disquettes";
+            throw new IllegalStateException(config.game() + " : " + what + " introuvables dans " + dirs.search()
                     + " (propriété -D" + DataDirs.PROPERTY + " pour un autre dossier)" + url);
         }
         return r.disks();
@@ -163,7 +165,9 @@ public final class PortLauncher {
                         case QUIT -> {
                             return null;
                         }
-                        case DOWNLOAD -> message = openDownloadPage();
+                        case DOWNLOAD -> message = browse(config.data().download().map(PortConfig.Download::url).orElse(null));
+                        case SOURCES -> message = browse(config.data().download().flatMap(PortConfig.Download::sources).orElse(null));
+                        case STUDIO -> message = browse(Theme.STUDIO_URL);
                         case FETCH -> message = fetch();
                         case FOLDER -> openFolder();
                         case IMPORT -> {
@@ -244,7 +248,7 @@ public final class PortLauncher {
 
         private String importFiles(List<Path> files) {
             onEdt(() -> missing.setBusy(true, ""));
-            DiskImporter.Result r = new DiskImporter(dirs.storage()).importFiles(files, (f, name) ->
+            DiskImporter.Result r = new DiskImporter(dirs.storage(), config).importFiles(files, (f, name) ->
                     SwingUtilities.invokeLater(() -> {
                         missing.setProgress(f);
                         missing.setBusy(true, Theme.text("importing", name));
@@ -263,7 +267,7 @@ public final class PortLauncher {
                 return null;
             }
             onEdt(() -> missing.setBusy(true, ""));
-            DiskImporter.Result r = new DiskDownloader(dirs.storage(), "amiga-port-kit (" + config.id() + ")")
+            DiskImporter.Result r = new DiskDownloader(dirs.storage(), "amiga-port-kit (" + config.id() + ")", config)
                     .download(d.files(), (f, name) -> SwingUtilities.invokeLater(() -> {
                         missing.setProgress(f);
                         if (!name.isEmpty()) {
@@ -284,7 +288,12 @@ public final class PortLauncher {
             onEdt(() -> {
                 JFileChooser fc = new JFileChooser();
                 fc.setMultiSelectionEnabled(true);
-                fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "adf", "adz", "gz", "zip"));
+                if (config.data().usesFiles()) {
+                    fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "lha", "lzh", "zip"));
+                } else {
+                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "adf", "adz", "gz", "zip"));
+                }
                 if (fc.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
                     out.set(List.of(fc.getSelectedFiles()).stream().map(File::toPath).toList());
                 }
@@ -292,26 +301,25 @@ public final class PortLauncher {
             return out.get();
         }
 
-        /** Ouvre la page de téléchargement ; renvoie un message si le navigateur n'a pas pu s'ouvrir. */
-        private String openDownloadPage() {
-            PortConfig.Download d = config.data().download().orElse(null);
-            if (d == null) {
+        /** Ouvre une page dans le navigateur ; renvoie un message si le navigateur n'a pas pu s'ouvrir. */
+        private String browse(java.net.URI url) {
+            if (url == null) {
                 return null;
             }
             try {
                 if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                    Desktop.getDesktop().browse(d.url());
+                    Desktop.getDesktop().browse(url);
                     return null;
                 }
             } catch (IOException | RuntimeException e) {
                 // repli ci-dessous
             }
             try {
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(d.url().toString()), null);
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(url.toString()), null);
             } catch (RuntimeException e) {
                 // pas de presse-papiers : l'adresse reste affichée
             }
-            return Theme.text("browser.failed", d.url());
+            return Theme.text("browser.failed", url);
         }
 
         private void openFolder() {

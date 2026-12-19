@@ -35,7 +35,9 @@ import java.util.stream.Collectors;
  *     ],
  *     "download": { "enabled": true, "url": "https://…", "type": "external",
  *                   "description": "Original Amiga game files",
- *                   "files": [                       // facultatif : téléchargement direct
+ *                   "license": "permission",         // "freeware", "commercial", "unknown"
+ *                   "sources": "https://github.com/…", // facultatif : sources officielles
+ *                   "files": [                       // facultatif : téléchargement direct, si la licence le permet
  *                     { "url": "https://…/disks.zip", "sha256": "…" } ] }
  *   }
  * }
@@ -60,21 +62,52 @@ public record PortConfig(String game, String id, Data data) {
      * Données d'origine attendues.
      *
      * @param required    le jeu ne peut pas démarrer sans elles
-     * @param format      {@code "ADF"}, ou {@code "none"} pour un jeu sans disquette
+     * @param format      {@code "ADF"} (disquettes), {@code "files"} (dossier de fichiers, tiré
+     *                    d'archives LHA ou ZIP) ou {@code "none"} (jeu sans données d'origine)
      * @param localImport l'utilisateur peut importer ses propres fichiers
      * @param disks       disquettes attendues ; vide : n'importe quel ADF valide convient
      * @param download    page où se procurer les fichiers, si elle existe
+     * @param files       dossier de fichiers attendu, pour le format {@code "files"}
      */
     public record Data(boolean required, String format, boolean localImport, List<DiskSpec> disks,
-                       Optional<Download> download) {
+                       Optional<Download> download, Optional<FilesSpec> files) {
 
         public Data {
             disks = List.copyOf(disks);
+            files = files == null ? Optional.empty() : files;
+        }
+
+        public Data(boolean required, String format, boolean localImport, List<DiskSpec> disks,
+                    Optional<Download> download) {
+            this(required, format, localImport, disks, download, Optional.empty());
+        }
+
+        /** Vrai si les données sont un dossier de fichiers plutôt que des disquettes. */
+        public boolean usesFiles() {
+            return "files".equalsIgnoreCase(format);
         }
 
         /** Vrai si le portage utilise des disquettes. */
         public boolean usesDisks() {
-            return !"none".equalsIgnoreCase(format);
+            return !"none".equalsIgnoreCase(format) && !usesFiles();
+        }
+    }
+
+    /**
+     * Dossier de fichiers d'origine (format {@code "files"}) : par exemple une installation sur
+     * disque dur publiée en archives LHA.
+     *
+     * @param dir      nom du dossier des données ({@code "DemoGame"}) ; vide : la racine
+     * @param required fichiers, relatifs à ce dossier, qui doivent tous exister
+     * @param extract  débuts de chemins à extraire des archives ({@code "DemoGame/"},
+     *                 {@code "Manual/"}…) ; vide : tout
+     */
+    public record FilesSpec(String dir, List<String> required, List<String> extract) {
+
+        public FilesSpec {
+            dir = dir == null ? "" : dir;
+            required = List.copyOf(required);
+            extract = List.copyOf(extract);
         }
     }
 
@@ -113,20 +146,39 @@ public record PortConfig(String game, String id, Data data) {
      * @param description texte affiché sous le bouton
      * @param files       fichiers que le lanceur peut télécharger lui-même, avec l'accord de
      *                    l'utilisateur ; vide : seule la page est proposée
+     * @param license     droit de diffuser les disquettes : {@code "freeware"} (libérées par les
+     *                    ayants droit), {@code "permission"} (accord écrit des ayants droit),
+     *                    {@code "commercial"} ou {@code "unknown"} (par défaut)
+     * @param sources     sources officielles du jeu, quand les ayants droit les ont publiées (par
+     *                    exemple sous GPL, avec les données) : lien affiché sous la description
      */
-    public record Download(boolean enabled, URI url, String type, String description, List<DownloadFile> files) {
+    public record Download(boolean enabled, URI url, String type, String description, List<DownloadFile> files,
+                           String license, Optional<URI> sources) {
+
+        /** Licences qui autorisent le téléchargement direct. */
+        public static final List<String> REDISTRIBUTABLE = List.of("freeware", "permission");
 
         public Download {
             files = List.copyOf(files);
+            license = license == null ? "unknown" : license.trim().toLowerCase(Locale.ROOT);
+            sources = sources == null ? Optional.empty() : sources;
         }
 
         public Download(boolean enabled, URI url, String type, String description) {
-            this(enabled, url, type, description, List.of());
+            this(enabled, url, type, description, List.of(), "unknown", Optional.empty());
         }
 
-        /** Vrai si le lanceur peut télécharger les disquettes lui-même. */
+        /** Vrai si les ayants droit permettent de diffuser les disquettes. */
+        public boolean redistributable() {
+            return REDISTRIBUTABLE.contains(license);
+        }
+
+        /**
+         * Vrai si le lanceur peut télécharger les disquettes lui-même : des fichiers sont déclarés
+         * et la licence le permet. Sinon, seule la page est proposée.
+         */
         public boolean direct() {
-            return enabled && !files.isEmpty();
+            return enabled && !files.isEmpty() && redistributable();
         }
     }
 
@@ -213,12 +265,24 @@ public record PortConfig(String game, String id, Data data) {
                     files.add(new DownloadFile(fu, str(f, "sha256")));
                 }
                 download = Optional.of(new Download(bool(m, "enabled", true), http(url.get(), "data.download.url"),
-                        str(m, "type").orElse("external"), str(m, "description").orElse(""), files));
+                        str(m, "type").orElse("external"), str(m, "description").orElse(""), files,
+                        str(m, "license").orElse("unknown"),
+                        str(m, "sources").map(u -> http(u, "data.download.sources"))));
             }
         }
 
-        Data data = new Data(bool(d, "required", true), str(d, "format").orElse("ADF"),
-                bool(d, "localImport", true), disks, download);
+        Optional<FilesSpec> files = Optional.empty();
+        if (d.get("files") != null) {
+            Map<String, Object> m = map(d.get("files"), "data.files");
+            files = Optional.of(new FilesSpec(str(m, "dir").orElse(""), strings(m.get("required"), "data.files.required"),
+                    strings(m.get("extract"), "data.files.extract")));
+        }
+        String format = str(d, "format").orElse("ADF");
+        if ("files".equalsIgnoreCase(format) && (!files.isPresent() || files.get().required().isEmpty())) {
+            throw new IllegalArgumentException(FILE_NAME + " : le format \"files\" demande data.files.required");
+        }
+        Data data = new Data(bool(d, "required", true), format,
+                bool(d, "localImport", true), disks, download, files);
         return new PortConfig(game, id, data);
     }
 

@@ -58,18 +58,35 @@ class LauncherRenderTest {
         assertTrue(Files.size(out.resolve("missing.png")) > 1000);
 
         PortConfig direct = PortConfig.parse("""
-                { "game": "Project X", "data": {
-                    "disks": [ { "label": "Disk 1" }, { "label": "Disk 2" }, { "label": "Disk 3" } ],
-                    "download": { "url": "https://example.org/", "description": "Amiga archive",
-                                  "files": [ "https://example.org/download.php?id=16" ] } } }
+                { "game": "Demo Game", "data": {
+                    "disks": [ { "label": "Disk A" }, { "label": "Disk B" }, { "label": "Disk C" } ],
+                    "download": { "url": "https://example.org/", "description": "Disk images (4 MB)",
+                                  "license": "permission", "sources": "https://github.com/example/demo-game",
+                                  "files": [ "https://example.org/disks.zip" ] } } }
                 """);
         ScanResult r3 = new ScanResult(DiskSet.empty(), direct.data().disks(), false, List.of(Path.of("adf")), List.of());
         save(new MissingPanel(direct, r3, null, a -> { }), MissingPanel.SIZE.width, MissingPanel.SIZE.height,
                 out.resolve("missing-direct.png"));
         MissingPanel fetch = new MissingPanel(direct, r3, null, a -> { });
-        fetch.setBusy(true, "Téléchargement de downloads_demose_ADFs.zip");
+        fetch.setBusy(true, "Téléchargement de disks.zip");
         fetch.setProgress(0.4);
         save(fetch, MissingPanel.SIZE.width, MissingPanel.SIZE.height, out.resolve("missing-fetch.png"));
+
+        PortConfig files = PortConfig.parse("""
+                { "game": "Demo Game", "data": { "format": "files",
+                    "files": { "dir": "DemoGame", "required": [ "DemoGame.Exe" ] },
+                    "download": { "url": "https://example.org/demo-game",
+                                  "description": "Full game released for free by its authors — 19 archives (183 MB)", "license": "freeware",
+                                  "files": [ "https://example.org/demo-game.lha" ] } } }
+                """);
+        Theme.useFiles(true);
+        try {
+            ScanResult r4 = new ScanResult(DiskSet.empty(), List.of(), false, List.of(Path.of("data")), List.of());
+            save(new MissingPanel(files, r4, null, a -> { }), MissingPanel.SIZE.width, MissingPanel.SIZE.height,
+                    out.resolve("missing-files.png"));
+        } finally {
+            Theme.useFiles(false);
+        }
     }
 
     @Test

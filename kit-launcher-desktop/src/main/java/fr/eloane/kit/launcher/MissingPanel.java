@@ -34,7 +34,7 @@ final class MissingPanel extends JPanel {
     private static final Color MISSING = new Color(0xFF6B81);
 
     /** Ce que l'utilisateur peut demander. */
-    enum Action { FETCH, IMPORT, DOWNLOAD, FOLDER, RETRY, QUIT }
+    enum Action { FETCH, IMPORT, DOWNLOAD, SOURCES, STUDIO, FOLDER, RETRY, QUIT }
 
     private final Widgets.ProgressStrip strip = new Widgets.ProgressStrip();
     private final JLabel info;
@@ -76,7 +76,15 @@ final class MissingPanel extends JPanel {
             String desc = (d.description().isBlank() ? "" : d.description() + " — ") + host;
             body.add(Box.createVerticalStrut(4));
             body.add(Widgets.text(desc, 12f, Font.PLAIN, Theme.MUTED, TEXT_WIDTH));
+            d.sources().ifPresent(src -> {
+                // lien vers les sources officielles (licence libre, données comprises)
+                body.add(Box.createVerticalStrut(4));
+                body.add(link(Theme.text("sources", src.getHost() + src.getPath()), Theme.CYAN, Action.SOURCES, onAction));
+            });
         });
+        // le studio, sur chaque portage (pas de don dans le jeu : seulement un lien vers son site)
+        body.add(Box.createVerticalStrut(10));
+        body.add(link(Theme.text("studio", Theme.STUDIO_URL.getHost()), Theme.MUTED, Action.STUDIO, onAction));
         add(body, BorderLayout.CENTER);
 
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -110,6 +118,19 @@ final class MissingPanel extends JPanel {
         south.add(row, BorderLayout.CENTER);
         south.add(strip, BorderLayout.SOUTH);
         add(south, BorderLayout.SOUTH);
+    }
+
+    /** Texte cliquable, avec une main au survol. */
+    private static JLabel link(String text, Color color, Action a, Consumer<Action> onAction) {
+        JLabel link = Widgets.text(text, 12f, Font.PLAIN, color, TEXT_WIDTH);
+        link.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        link.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                onAction.accept(a);
+            }
+        });
+        return link;
     }
 
     private static Widgets.FlatButton button(String key, boolean primary, Action a, Consumer<Action> onAction) {

@@ -39,13 +39,28 @@ public final class DiskImporter {
     }
 
     private final Path storage;
+    /** Format {@code "files"} : archives et dossiers plutôt que disquettes ; null sinon. */
+    private final PortConfig.FilesSpec files;
 
     public DiskImporter(Path storage) {
         this.storage = storage;
+        this.files = null;
+    }
+
+    /**
+     * Import selon le format du portage : pour le format {@code "files"}, les archives LHA ou ZIP
+     * sont décompressées et un dossier déjà installé est retenu tel quel (voir {@link GameFiles}).
+     */
+    public DiskImporter(Path storage, PortConfig config) {
+        this.storage = storage;
+        this.files = config.data().usesFiles() ? config.data().files().orElse(null) : null;
     }
 
     /** Importe des fichiers du disque. */
     public Result importFiles(Collection<Path> files, Progress progress) {
+        if (this.files != null) {
+            return importGameFiles(files, progress);
+        }
         List<Path> written = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         int skipped = 0;
@@ -81,6 +96,14 @@ public final class DiskImporter {
 
     /** Importe un flux (document choisi sur Android, par exemple). */
     public Result importStream(String name, InputStream in) {
+        if (files != null) {
+            try {
+                GameFiles.extract(name, in, storage, files);
+                return new Result(List.of(storage.resolve(name)), 0, List.of());
+            } catch (IOException | RuntimeException e) {
+                return new Result(List.of(), 0, List.of(name + " : " + e.getMessage()));
+            }
+        }
         List<Path> written = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         int skipped = 0;
@@ -98,6 +121,36 @@ public final class DiskImporter {
             problems.add(name + " : " + e.getMessage());
         }
         return new Result(written, skipped, problems);
+    }
+
+    /** Format {@code "files"} : archives décompressées, dossiers retenus. */
+    private Result importGameFiles(Collection<Path> paths, Progress progress) {
+        List<Path> written = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        int i = 0;
+        for (Path p : paths) {
+            progress.update((double) i++ / Math.max(1, paths.size()), p.getFileName().toString());
+            try {
+                if (Files.isDirectory(p)) {
+                    if (GameFiles.link(storage, p, files)) {
+                        written.add(p);
+                    } else {
+                        problems.add(p.getFileName() + " : les fichiers du jeu n'y sont pas");
+                    }
+                } else if (GameFiles.isArchive(p)) {
+                    try (InputStream in = Files.newInputStream(p)) {
+                        GameFiles.extract(p.getFileName().toString(), in, storage, files);
+                    }
+                    written.add(p);
+                } else {
+                    problems.add(p.getFileName() + " : ni archive (.lha, .zip) ni dossier");
+                }
+            } catch (IOException | RuntimeException e) {
+                problems.add(p.getFileName() + " : " + e.getMessage());
+            }
+        }
+        progress.update(1, "");
+        return new Result(written, 0, problems);
     }
 
     private Path write(Adf adf) throws IOException {

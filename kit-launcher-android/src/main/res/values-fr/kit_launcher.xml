@@ -13,6 +13,9 @@
     <string name="kit_fetch">Télécharger les disquettes</string>
     <string name="kit_fetching">Téléchargement de %1$s</string>
     <string name="kit_fetch_failed">Échec du téléchargement.</string>
+    <string name="kit_sources">Sources officielles du jeu : %1$s</string>
+    <string name="kit_studio">Un portage Eloane Studio — %1$s</string>
+    <string name="kit_studio_url">https://studio.eloane.fr/</string>
     <string name="kit_retry">Réessayer</string>
     <string name="kit_quit">Quitter</string>
     <plurals name="kit_imported">
@@ -24,4 +27,15 @@
     <string name="kit_browser_failed">Aucun navigateur disponible. Adresse copiée dans le presse-papiers : %1$s</string>
     <string name="kit_copy_hint">Vous pouvez aussi copier les fichiers dans : %1$s</string>
     <string name="kit_no_game_activity">Aucune activité de jeu déclarée (meta-data fr.eloane.kit.GAME_ACTIVITY).</string>
+    <string name="kit_files_searching">Recherche des fichiers du jeu…</string>
+    <string name="kit_files_missing_title">Fichiers du jeu introuvables</string>
+    <string name="kit_files_missing_intro">%1$s a besoin des fichiers originaux du jeu : les archives publiées (.lha ou .zip). Ils ne sont pas fournis avec le portage.</string>
+    <string name="kit_files_missing_none">Aucun fichier du jeu n\'a été trouvé.</string>
+    <string name="kit_files_fetch">Télécharger les fichiers du jeu</string>
+    <plurals name="kit_files_imported">
+        <item quantity="one">%1$d archive importée.</item>
+        <item quantity="many">%1$d archives importées.</item>
+        <item quantity="other">%1$d archives importées.</item>
+    </plurals>
+    <string name="kit_files_nothing_imported">Aucun fichier du jeu importé.</string>
 </resources>

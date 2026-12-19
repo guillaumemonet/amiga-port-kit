@@ -176,13 +176,23 @@ class DataTest {
     @Test
     void downloadFilesParse() {
         PortConfig c = PortConfig.parse("""
-                { "game": "X", "data": { "download": { "url": "https://example.org/page",
+                { "game": "X", "data": { "download": { "url": "https://example.org/page", "license": "Freeware",
+                  "sources": "https://github.com/example/demo-game",
                   "files": [ "https://example.org/a.zip",
                              { "url": "http://example.org/b.adf", "sha256": "AB" } ] } } }
                 """);
         PortConfig.Download d = c.data().download().orElseThrow();
         assertTrue(d.direct());
+        assertEquals("freeware", d.license());
+        assertEquals("github.com", d.sources().orElseThrow().getHost());
         assertEquals(2, d.files().size());
+        // fichiers déclarés, mais licence inconnue ou commerciale : seulement la page
+        for (String lic : new String[] {"", ", \"license\": \"commercial\"", ", \"license\": \"unknown\""}) {
+            PortConfig.Download x = PortConfig.parse("{ \"game\": \"X\", \"data\": { \"download\": { \"url\": \"https://e.org\""
+                    + lic + ", \"files\": [\"https://e.org/a.zip\"] } } }").data().download().orElseThrow();
+            assertFalse(x.direct(), lic);
+            assertEquals(1, x.files().size());
+        }
         assertTrue(d.files().get(0).sha256().isEmpty());
         assertEquals("ab", d.files().get(1).sha256().orElseThrow());
         assertFalse(PortConfig.parse("{ \"game\": \"X\", \"data\": { \"download\": { \"url\": \"https://e.org\" } } }")

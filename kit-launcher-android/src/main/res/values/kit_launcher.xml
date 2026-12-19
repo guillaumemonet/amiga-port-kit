@@ -31,6 +31,9 @@
     <string name="kit_fetch">Download the disks</string>
     <string name="kit_fetching">Downloading %1$s</string>
     <string name="kit_fetch_failed">Download failed.</string>
+    <string name="kit_sources">Official game sources: %1$s</string>
+    <string name="kit_studio">An Eloane Studio port — %1$s</string>
+    <string name="kit_studio_url">https://studio.eloane.fr/en/</string>
     <string name="kit_retry">Retry</string>
     <string name="kit_quit">Quit</string>
     <plurals name="kit_imported">
@@ -41,4 +44,14 @@
     <string name="kit_browser_failed">No browser available. Address copied to the clipboard: %1$s</string>
     <string name="kit_copy_hint">You can also copy the files to: %1$s</string>
     <string name="kit_no_game_activity">No game activity declared (meta-data fr.eloane.kit.GAME_ACTIVITY).</string>
+    <string name="kit_files_searching">Looking for the game files…</string>
+    <string name="kit_files_missing_title">Game files not found</string>
+    <string name="kit_files_missing_intro">%1$s needs the original game files: the published archives (.lha or .zip). They are not included with the port.</string>
+    <string name="kit_files_missing_none">No file of the game was found.</string>
+    <string name="kit_files_fetch">Download the game files</string>
+    <plurals name="kit_files_imported">
+        <item quantity="one">%1$d archive imported.</item>
+        <item quantity="other">%1$d archives imported.</item>
+    </plurals>
+    <string name="kit_files_nothing_imported">No game file imported.</string>
 </resources>

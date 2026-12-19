@@ -43,6 +43,9 @@ public final class DiskScanner {
     /** Lance la recherche. Ne lève pas d'exception : les fichiers illisibles sont signalés dans le résultat. */
     public ScanResult scan(Progress progress) {
         PortConfig.Data data = config.data();
+        if (data.usesFiles()) {
+            return scanFiles(data, progress);
+        }
         if (!data.usesDisks()) {
             progress.update(1, "");
             return new ScanResult(DiskSet.empty(), List.of(), true, List.of(), List.of());
@@ -123,6 +126,53 @@ public final class DiskScanner {
         boolean complete = !data.required() || (anyMode ? !found.isEmpty() : missing.isEmpty());
         progress.update(1, "");
         return new ScanResult(new DiskSet(found), missing, complete, searched, problems);
+    }
+
+    /**
+     * Format {@code "files"} : cherche le dossier des données ; sinon décompresse dans le dossier
+     * de stockage les archives pas encore traitées que l'utilisateur a déposées dans un dossier
+     * de recherche, puis cherche à nouveau.
+     */
+    private ScanResult scanFiles(PortConfig.Data data, Progress progress) {
+        PortConfig.FilesSpec spec = data.files().orElseThrow();
+        progress.update(0, "");
+        List<Path> searched = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        for (Path dir : GameFiles.searchDirs(dirs)) {
+            if (Files.isDirectory(dir)) {
+                searched.add(dir);
+                Optional<Path> root = GameFiles.locate(dir, spec);
+                if (root.isPresent()) {
+                    progress.update(1, "");
+                    return new ScanResult(DiskSet.files(root.get()), List.of(), true, searched, problems);
+                }
+            }
+        }
+        Set<String> done = GameFiles.extracted(dirs.storage());
+        List<Path> archives = new ArrayList<>();
+        for (Path dir : searched) {
+            try (Stream<Path> s = Files.list(dir)) {
+                s.filter(Files::isRegularFile).filter(GameFiles::isArchive)
+                        .filter(p -> !done.contains(p.getFileName().toString()))
+                        .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)))
+                        .forEach(archives::add);
+            } catch (IOException e) {
+                problems.add(dir + " : " + e.getMessage());
+            }
+        }
+        for (int i = 0; i < archives.size(); i++) {
+            Path a = archives.get(i);
+            progress.update((double) i / archives.size(), a.getFileName().toString());
+            try (java.io.InputStream in = Files.newInputStream(a)) {
+                GameFiles.extract(a.getFileName().toString(), in, dirs.storage(), spec);
+            } catch (IOException | RuntimeException e) {
+                problems.add(a.getFileName() + " : " + e.getMessage());
+            }
+        }
+        progress.update(1, "");
+        Optional<Path> root = archives.isEmpty() ? Optional.empty() : GameFiles.locate(dirs.storage(), spec);
+        return root.map(r -> new ScanResult(DiskSet.files(r), List.of(), true, searched, problems))
+                .orElseGet(() -> new ScanResult(DiskSet.empty(), List.of(), !data.required(), searched, problems));
     }
 
     /** La disquette attendue à laquelle une image correspond, parmi celles pas encore trouvées. */

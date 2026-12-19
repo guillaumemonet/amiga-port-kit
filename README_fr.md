@@ -1,0 +1,211 @@
+# amiga-port-kit
+
+*[English version](README.md)*
+
+Bibliothèque commune des portages Amiga → Java d'[Eloane Studio](https://studio.eloane.fr/) : ce
+que chaque portage refaisait de son côté, écrit une fois.
+
+- **Lecture des disquettes** : images ADF (DD et HD), AmigaDOS OFS/FFS avec modes international
+  et cache de répertoires, sous-répertoires, liens, accès brut aux secteurs et aux pistes pour les
+  jeux à chargeur maison, archives `.adz` et `.zip`.
+- **Archives LHA** (`-lh0-`, `-lh5-`, CRC vérifiés) pour les jeux publiés en installation sur
+  disque dur, comme sur Aminet (format `"files"`).
+- **Identification** des données d'un jeu d'après son `config_adf.json` (sha256, nom de volume,
+  amorce, fichiers présents), import des fichiers de l'utilisateur.
+- **Téléchargement direct**, à la demande du joueur, seulement quand les ayants droit l'autorisent
+  (`license` `freeware` ou `permission`) ; sinon lien vers la page de téléchargement.
+- **Démarrage** : logo du studio pendant 1 à 2 s le temps de trouver et lire les données, barre de
+  progression cyan → rouge en bas, puis, si elles manquent, un écran qui propose de les importer,
+  de les télécharger ou d'ouvrir la page de téléchargement, avec un lien vers le site du studio.
+  Sur **desktop** (Swing, avant l'ouverture du moteur) et sur **Android**.
+
+Aucune donnée de jeu n'est fournie : le joueur apporte ses propres fichiers. Les portages ne sont
+jamais monétisés.
+
+| Module | Rôle | Plateforme |
+|---|---|---|
+| `kit-adf` | lecture des images de disquettes et des archives LHA | Java 17, Android 8+ |
+| `kit-data` | `config_adf.json`, recherche, identification, import, téléchargement | Java 17, Android 8+ |
+| `kit-launcher-desktop` | écran de démarrage desktop | Java 17 (Swing) |
+| `kit-launcher-android` | activité de démarrage Android | Android 8+ (API 26) |
+| `demo-android` | application de démonstration | Android |
+
+## Utilisation dans un portage
+
+La bibliothèque se construit en local, à côté des portages (`ports/amiga-port-kit`). Dans le
+`settings.gradle.kts` du portage (`ports/<nom>-java/<nom>-java/`), un build composite la
+compile à la volée : une modification de la bibliothèque est prise en compte au build suivant du
+portage, sans rien publier.
+
+```kotlin
+includeBuild("../../amiga-port-kit")
+```
+
+```kotlin
+dependencies {
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.2.1")                 // desktop
+    implementation("fr.eloane.kit:kit-launcher-android:0.2.1")                 // Android
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.2.1"))            // ADF synthétiques
+}
+```
+
+Gradle remplace ces coordonnées par les modules de `amiga-port-kit`, quelle que soit la version
+indiquée. Le portage doit utiliser Gradle 9.6 ou plus récent (exigé par le plugin Android du kit).
+
+Autre possibilité, sans build composite : `./gradlew publishToMavenLocal` dans la bibliothèque,
+puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modification).
+
+## config_adf.json
+
+À la racine de chaque portage, copié de `ports/template/nom-java/config_adf.json` (schéma :
+[`schema/config_adf.schema.json`](schema/config_adf.schema.json)).
+
+```json
+{
+    "game": "Demo Game",
+    "data": {
+        "required": true,
+        "format": "ADF",
+        "localImport": true,
+        "disks": [
+            { "id": "disk1", "label": "Disk 1", "volume": "DEMO  (1/3)" },
+            { "id": "disk2", "label": "Disk 2", "volume": "DEMO  (2/3)" },
+            { "id": "disk3", "label": "Disk 3", "sha256": ["…"] }
+        ],
+        "download": {
+            "enabled": true,
+            "url": "https://…",
+            "type": "external",
+            "description": "Original Amiga game files",
+            "license": "freeware",
+            "files": [
+                { "url": "https://…/disks.zip", "sha256": "…" }
+            ]
+        }
+    }
+}
+```
+
+- Sans `disks`, tout ADF valide convient (le premier dossier qui en contient est retenu).
+- Les critères d'une disquette (`sha256`, `volume`, `bootId`, `files`) doivent tous correspondre ;
+  `sha256` accepte plusieurs empreintes (versions, copies).
+- `"format": "none"` : jeu sans disquette (le logo s'affiche, puis le jeu démarre).
+- `"format": "files"` : jeu installé sur disque dur, publié en archives LHA ou ZIP. `data.files` décrit le dossier attendu :
+  ```json
+  "files": { "dir": "DemoGame", "required": ["DemoGame.Exe", "Level01.Map"],
+             "extract": ["DemoGame/", "Manual/", "Licence.Txt"] }
+  ```
+  `required` (obligatoire) : fichiers qui doivent tous être dans le dossier des données ; `dir` :
+  nom de ce dossier, cherché dans chaque dossier de recherche, à sa racine ou un niveau plus bas ;
+  `extract` : débuts de chemins à garder des archives (vide : tout). Le joueur importe les archives
+  (décompressées dans le dossier de stockage, CRC vérifiés) ou désigne le dossier où le jeu est déjà
+  installé (retenu sans copie, dans `dossiers.txt`). Les archives déposées dans le dossier de
+  stockage sont décompressées à la recherche suivante ; une archive déjà décompressée n'est pas
+  retéléchargée. Le jeu lit ses fichiers avec `DiskSet.read("Level01.Map")` ou directement dans
+  `DiskSet.root()`. Le décodeur LHA (`-lh0-`, `-lh5-`, en-têtes de niveau 0) est
+  `fr.eloane.kit.adf.LhaArchive`.
+- `download.url` est la page ouverte dans le navigateur.
+- `download.license` : droit de diffuser les disquettes — `freeware` (libérées par les ayants
+  droit), `permission` (accord écrit), `commercial` ou `unknown` (par défaut).
+- Le lanceur affiche toujours, sous l'écran « introuvables », un lien vers le site du
+  studio (https://studio.eloane.fr). Il n'y a pas de bouton de don dans les portages.
+- `download.sources` (facultatif) : sources officielles publiées par les ayants droit (par exemple
+  sous GPL, avec les données), affichées en lien sous la description.
+- `download.files` (facultatif) : fichiers que le lanceur télécharge lui-même quand le joueur appuie
+  sur « Télécharger » (jamais sans son accord), **seulement si `license` vaut `freeware` ou
+  `permission`** ; sinon seule la page est proposée. Pour un jeu commercial, s'en tenir à l'import
+  et, au besoin, à une page d'information ou d'achat légal. Ce sont des `.adf`, `.adz` ou `.zip` de disquettes
+  (ou des archives pour le format `"files"`) ;
+  les redirections sont suivies, le `sha256` du fichier téléchargé est vérifié s'il est donné, puis
+  les disquettes obtenues sont importées et identifiées comme un import manuel. Le bouton
+  « Télécharger » remplace alors celui de la page.
+
+## Desktop
+
+```java
+public static void main(String[] args) {
+    DiskSet disks = PortLauncher.launch();          // config_adf.json : ressource ou fichier courant
+    byte[] level = disks.read("disk2:levels/l1");   // ou disks.disk("disk3").get().track(40, 0)
+    new Game(disks).run();
+}
+```
+
+Les disquettes sont cherchées dans cet ordre : `-Dport.adf.dir=…`, la variable `PORT_ADF_DIR`,
+`~/.amiga-ports/<id>/adf` (où vont les imports), puis `./adf` et `../adf` (le dossier `adf/` du
+dossier de travail `ports/<nom>-java/` en développement). Sans écran, `launch()` lève une erreur
+explicite au lieu d'afficher la fenêtre.
+
+Démo : `./gradlew :kit-launcher-desktop:demo -Pconfig=chemin/config_adf.json -Padf=dossier/adf`
+
+## Android
+
+`config_adf.json` dans `src/main/assets/`, puis dans le manifeste du portage :
+
+```xml
+<activity
+    android:name="fr.eloane.kit.launcher.android.PortLauncherActivity"
+    android:theme="@style/kit_LauncherTheme"
+    android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent-filter>
+    <meta-data android:name="fr.eloane.kit.GAME_ACTIVITY" android:value="mon.jeu.GameActivity" />
+</activity>
+```
+
+L'activité du jeu récupère ses disquettes avec `PortDisks.get(this)`. Les imports passent par le
+sélecteur de fichiers Android et sont copiés dans le stockage de l'application ; le joueur peut
+aussi copier ses fichiers dans `Android/data/<paquet>/files/adf`.
+
+Le téléchargement direct (`download.files`) n'est proposé que si l'application déclare
+`<uses-permission android:name="android.permission.INTERNET" />` : le kit ne l'ajoute pas lui-même.
+
+## Intégrer le kit dans un portage
+
+1. `config_adf.json` à la racine du dépôt du portage, avec les `sha256` des disquettes attendues
+   et, seulement si les ayants droit ont libéré les disquettes, `download.license` (`freeware` ou
+   `permission`) et `download.files`.
+2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
+   `fr.eloane.kit:kit-launcher-desktop:0.2.1`, et `config_adf.json` copié dans les ressources :
+   `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
+   `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-launcher-android:0.2.1`,
+   `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
+   (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
+   en Groovy :
+
+   ```groovy
+   abstract class PortConfigAsset extends DefaultTask {
+       @InputFile abstract RegularFileProperty getConfig()
+       @OutputDirectory abstract DirectoryProperty getOutputDir()
+       @TaskAction void copy() {
+           File out = outputDir.get().asFile
+           out.mkdirs()
+           java.nio.file.Files.copy(config.get().asFile.toPath(), new File(out, 'config_adf.json').toPath(),
+                   java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+       }
+   }
+   def portConfigAsset = tasks.register('portConfigAsset', PortConfigAsset) { config = file('../config_adf.json') }
+   androidComponents {
+       onVariants(selector().all()) { v -> v.sources.assets?.addGeneratedSourceDirectory(portConfigAsset, { it.outputDir }) }
+   }
+   ```
+4. Supprimer le code du portage que le kit remplace (dialogues de disquettes, import,
+   téléchargement).
+
+## Construire
+
+```
+./gradlew build                     # modules Java et tests
+./gradlew :demo-android:lintDebug   # vérifie aussi kit-adf et kit-data pour Android 8
+```
+
+Les modules Android ne sont inclus que si un SDK est connu (`local.properties` ou `ANDROID_HOME`).
+Le logo du studio a une source unique, `branding/logo.webp`, copiée au build vers le desktop et
+Android.
+
+Les tests n'utilisent aucune disquette originale : `AdfBuilder` et `LhaFixtures` (test fixtures de
+`kit-adf`) fabriquent des ADF OFS/FFS et des archives LHA synthétiques. Pour vérifier le décodeur
+LHA sur une vraie archive : `./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>`.

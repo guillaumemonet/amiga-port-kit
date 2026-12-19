@@ -75,6 +75,8 @@ final class Theme {
             Map.entry("import", "Importer des fichiers…"),
             Map.entry("download", "Page de téléchargement"),
             Map.entry("fetch", "Télécharger"),
+            Map.entry("sources", "Sources officielles du jeu : %s"),
+            Map.entry("studio", "Un portage Eloane Studio — %s"),
             Map.entry("fetching", "Téléchargement de %s"),
             Map.entry("fetch.failed", "Échec du téléchargement."),
             Map.entry("folder", "Ouvrir le dossier"),
@@ -84,7 +86,17 @@ final class Theme {
             Map.entry("searched", "Dossiers examinés : %s"),
             Map.entry("imported", "%d disquette(s) importée(s)."),
             Map.entry("nothing.imported", "Aucune nouvelle disquette importée."),
-            Map.entry("browser.failed", "Impossible d'ouvrir le navigateur. Adresse copiée dans le presse-papiers : %s"));
+            Map.entry("browser.failed", "Impossible d'ouvrir le navigateur. Adresse copiée dans le presse-papiers : %s"),
+            // format "files" : dossier de fichiers plutôt que disquettes
+            Map.entry("files.searching", "Recherche des fichiers du jeu…"),
+            Map.entry("files.missing.title", "Fichiers du jeu introuvables"),
+            Map.entry("files.missing.intro", "%s a besoin des fichiers originaux du jeu : les archives publiées "
+                    + "(.lha ou .zip) ou le dossier où le jeu est déjà installé. Ils ne sont pas fournis avec le portage."),
+            Map.entry("files.missing.none", "Aucun fichier du jeu n'a été trouvé."),
+            Map.entry("files.drop", "Glissez ici les archives .lha ou .zip, ou le dossier du jeu"),
+            Map.entry("files.chooser", "Archives du jeu (LHA, ZIP) ou dossier du jeu"),
+            Map.entry("files.imported", "%d archive(s) ou dossier(s) pris en compte."),
+            Map.entry("files.nothing.imported", "Aucun fichier du jeu importé."));
 
     private static final Map<String, String> EN = Map.ofEntries(
             Map.entry("searching", "Looking for the game disks…"),
@@ -100,6 +112,8 @@ final class Theme {
             Map.entry("import", "Import files…"),
             Map.entry("download", "Download page"),
             Map.entry("fetch", "Download"),
+            Map.entry("sources", "Official game sources: %s"),
+            Map.entry("studio", "An Eloane Studio port — %s"),
             Map.entry("fetching", "Downloading %s"),
             Map.entry("fetch.failed", "Download failed."),
             Map.entry("folder", "Open folder"),
@@ -109,11 +123,31 @@ final class Theme {
             Map.entry("searched", "Folders searched: %s"),
             Map.entry("imported", "%d disk(s) imported."),
             Map.entry("nothing.imported", "No new disk imported."),
-            Map.entry("browser.failed", "Could not open the browser. Address copied to the clipboard: %s"));
+            Map.entry("browser.failed", "Could not open the browser. Address copied to the clipboard: %s"),
+            Map.entry("files.searching", "Looking for the game files…"),
+            Map.entry("files.missing.title", "Game files not found"),
+            Map.entry("files.missing.intro", "%s needs the original game files: the published archives "
+                    + "(.lha or .zip) or the folder where the game is already installed. They are not included with the port."),
+            Map.entry("files.missing.none", "No file of the game was found."),
+            Map.entry("files.drop", "Drop the .lha or .zip archives, or the game folder, here"),
+            Map.entry("files.chooser", "Game archives (LHA, ZIP) or game folder"),
+            Map.entry("files.imported", "%d archive(s) or folder(s) taken into account."),
+            Map.entry("files.nothing.imported", "No game file imported."));
+
+    /** Site du studio, dans la langue de l'utilisateur. */
+    static final java.net.URI STUDIO_URL = java.net.URI.create(
+            "fr".equals(Locale.getDefault().getLanguage()) ? "https://studio.eloane.fr/" : "https://studio.eloane.fr/en/");
+
+    /** Textes du format {@code "files"} (dossier de fichiers) à la place de ceux des disquettes. */
+    private static volatile boolean files;
+
+    static void useFiles(boolean b) {
+        files = b;
+    }
 
     static String text(String key, Object... args) {
         Map<String, String> m = "fr".equals(Locale.getDefault().getLanguage()) ? FR : EN;
-        String s = m.getOrDefault(key, key);
+        String s = files && m.containsKey("files." + key) ? m.get("files." + key) : m.getOrDefault(key, key);
         return args.length == 0 ? s : String.format(s, args);
     }
 }

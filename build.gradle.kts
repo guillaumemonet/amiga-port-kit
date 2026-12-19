@@ -9,7 +9,7 @@ plugins {
 
 allprojects {
     group = "fr.eloane.kit"
-    version = "0.2.0"
+    version = "0.2.1"
     repositories {
         google()
         mavenCentral()
@@ -56,6 +56,10 @@ configure(listOf(project(":kit-adf"), project(":kit-data"), project(":kit-launch
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         systemProperty("java.awt.headless", System.getProperty("java.awt.headless", "true"))
+        // vraie archive LHA pour LhaArchiveTest : -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>
+        for (k in listOf("kit.lha", "kit.lha.data")) {
+            System.getProperty(k)?.let { systemProperty(k, it) }
+        }
     }
 
     extensions.configure<PublishingExtension> {
