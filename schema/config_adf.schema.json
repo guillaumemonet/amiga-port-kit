@@ -13,6 +13,7 @@
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
       "description": "Identifiant du portage (dossier ~/.amiga-ports/<id>). Par défaut, déduit de game."
     },
+    "render3d": { "type": "boolean", "default": false, "description": "Le jeu dessine en 3D (GlGame) : l'écran Options propose la résolution de la 3D." },
     "data": {
       "type": "object",
       "properties": {

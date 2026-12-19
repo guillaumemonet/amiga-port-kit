@@ -248,6 +248,7 @@ public final class PortLauncher {
         /** Écran « Options » ; false si l'utilisateur quitte. */
         private boolean showOptions(String primary) throws InterruptedException {
             DisplaySettings settings = DisplaySettings.load(DisplaySettings.desktopFile(config.id()));
+            settings.threeD(config.render3d());
             onEdt(() -> window.show(new OptionsPanel(settings, primary,
                     () -> requests.add(new Request(MissingPanel.Action.RETRY, List.of())),
                     () -> requests.add(new Request(MissingPanel.Action.QUIT, List.of())))));

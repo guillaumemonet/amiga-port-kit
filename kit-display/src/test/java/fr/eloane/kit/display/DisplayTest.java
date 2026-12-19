@@ -164,6 +164,30 @@ class DisplayTest {
     }
 
     @Test
+    void render3dSizesFollowTheChoice() {
+        Geometry g = new Geometry(640, 512, 2);
+        assertArrayEquals(new int[] {640, 256}, RenderTarget.size(DisplaySettings.Render3D.AMIGA, g, 1600, 1280));
+        assertArrayEquals(new int[] {320, 256}, RenderTarget.size(DisplaySettings.Render3D.LORES, g, 1600, 1280));
+        assertArrayEquals(new int[] {640, 512}, RenderTarget.size(DisplaySettings.Render3D.HIRES, g, 1600, 1280));
+        assertArrayEquals(new int[] {1600, 1280}, RenderTarget.size(DisplaySettings.Render3D.SCREEN, g, 1600, 1280));
+        // jamais plus de RenderTarget.MAX de côté
+        assertArrayEquals(new int[] {2048, 1024}, RenderTarget.size(DisplaySettings.Render3D.SCREEN, g, 4096, 2048));
+    }
+
+    @Test
+    void render3dOptionOnlyForThreeDGames() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("display", ".properties");
+        DisplaySettings s = DisplaySettings.load(file);
+        assertFalse(OptionList.android(s).stream().anyMatch(o -> o.key().equals("render3d")));
+        s.threeD(true);
+        assertTrue(OptionList.android(s).stream().anyMatch(o -> o.key().equals("render3d")));
+        s.render3d(DisplaySettings.Render3D.SCREEN);
+        s.save();
+        assertEquals(DisplaySettings.Render3D.SCREEN, DisplaySettings.load(file).render3d());
+        java.nio.file.Files.delete(file);
+    }
+
+    @Test
     void mouseAccumulatesMotionAndButtons() {
         Mouse m = new Mouse();
         m.moved(3, -2);

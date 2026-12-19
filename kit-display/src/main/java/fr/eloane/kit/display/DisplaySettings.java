@@ -51,6 +51,13 @@ public final class DisplaySettings {
     /** Commande de direction du pad tactile : croix fixe, ou stick qui se pose sous le pouce. */
     public enum Stick { DPAD, STICK }
 
+    /**
+     * Résolution de la 3D d'un {@link GlGame} : la trame de l'Amiga (colonnes du jeu, lignes PAL ;
+     * l'aspect d'origine, gros pixels et tramage, est à la charge du jeu), la surface du jeu en
+     * pixels Amiga basse résolution, son double, ou l'écran.
+     */
+    public enum Render3D { AMIGA, LORES, HIRES, SCREEN }
+
     private boolean fullscreen;
     private int monitor;
     private int fullscreenWidth;
@@ -69,6 +76,9 @@ public final class DisplaySettings {
     private boolean haptics = true;
     private Skin skin = Skin.A1200;
     private Stick stick = Stick.DPAD;
+    private Render3D render3d = Render3D.AMIGA;
+    /** Le jeu dessine en 3D : l'écran « Options » propose alors la résolution de la 3D (non enregistré). */
+    private boolean threeD;
     private String gpu = "";
 
     private Path file;
@@ -134,6 +144,7 @@ public final class DisplaySettings {
         haptics = bool(p, "touch.haptics", haptics);
         skin = choice(p, "touch.skin", skin);
         stick = choice(p, "touch.stick", stick);
+        render3d = choice(p, "render3d", render3d);
         gpu = p.getProperty("gpu", gpu);
     }
 
@@ -157,6 +168,7 @@ public final class DisplaySettings {
         p.setProperty("touch.haptics", String.valueOf(haptics));
         p.setProperty("touch.skin", skin.name().toLowerCase(Locale.ROOT));
         p.setProperty("touch.stick", stick.name().toLowerCase(Locale.ROOT));
+        p.setProperty("render3d", render3d.name().toLowerCase(Locale.ROOT));
         p.setProperty("gpu", gpu);
         return p;
     }
@@ -335,6 +347,23 @@ public final class DisplaySettings {
 
     public synchronized Stick stick() {
         return stick;
+    }
+
+    public synchronized Render3D render3d() {
+        return render3d;
+    }
+
+    public synchronized void render3d(Render3D v) {
+        render3d = v;
+    }
+
+    /** Le jeu dessine en 3D ({@link GlGame}, ou {@code "render3d": true} dans config_adf.json). */
+    public synchronized boolean threeD() {
+        return threeD;
+    }
+
+    public synchronized void threeD(boolean v) {
+        threeD = v;
     }
 
     public synchronized void stick(Stick v) {

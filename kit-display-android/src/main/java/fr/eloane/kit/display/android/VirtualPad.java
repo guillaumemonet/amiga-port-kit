@@ -16,6 +16,7 @@ import android.view.View;
 import fr.eloane.kit.display.Button;
 import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.Mouse;
 import fr.eloane.kit.display.OptionList;
 import fr.eloane.kit.display.PadMixer;
 import fr.eloane.kit.display.TouchKey;
@@ -64,6 +65,11 @@ public final class VirtualPad extends View {
     private final List<Key> keys = new ArrayList<>();
     private final Map<Integer, Key> held = new HashMap<>();
     private final RectF picture = new RectF();
+    /** Les touchers sur l'image du jeu, comme une souris : position en pixels de l'image, bouton gauche. */
+    private final Mouse mouse = new Mouse();
+    private int picturePointer = -1;
+    private float pictureX;
+    private float pictureY;
     private final RectF screen = new RectF();
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -326,6 +332,14 @@ public final class VirtualPad extends View {
                     held.put(id, key);
                     haptic();
                     post(key.action());
+                } else if (picturePointer < 0 && picture.contains(x, y) && (never || dressed || x >= leftLimit)
+                        && (key == null || never)) {
+                    // un toucher sur l'image : la souris du jeu (menus, écrans à pointer)
+                    picturePointer = id;
+                    pictureX = x;
+                    pictureY = y;
+                    pointAt(x, y);
+                    mouse.button(Mouse.LEFT, true);
                 } else if (never) {
                     return false;
                 } else {
@@ -349,6 +363,15 @@ public final class VirtualPad extends View {
             }
             case MotionEvent.ACTION_MOVE -> {
                 for (int p = 0; p < e.getPointerCount(); p++) {
+                    if (e.getPointerId(p) == picturePointer) {
+                        float x = e.getX(p);
+                        float y = e.getY(p);
+                        mouse.moved(x - pictureX, y - pictureY);
+                        pictureX = x;
+                        pictureY = y;
+                        pointAt(x, y);
+                        continue;
+                    }
                     if (e.getPointerId(p) != stickPointer) {
                         continue;
                     }
@@ -366,12 +389,20 @@ public final class VirtualPad extends View {
                 }
             }
             case MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (id == picturePointer) {
+                    picturePointer = -1;
+                    mouse.button(Mouse.LEFT, false);
+                }
                 if (id == stickPointer) {
                     stickPointer = -1;
                 }
                 held.remove(id);
             }
             case MotionEvent.ACTION_CANCEL -> {
+                if (picturePointer >= 0) {
+                    picturePointer = -1;
+                    mouse.button(Mouse.LEFT, false);
+                }
                 stickPointer = -1;
                 held.clear();
             }
@@ -380,6 +411,24 @@ public final class VirtualPad extends View {
         }
         apply();
         return true;
+    }
+
+    /**
+     * Les touchers sur l'image du jeu, lus comme la souris sur PC : {@link Mouse#x()} et
+     * {@link Mouse#y()} en pixels de l'image ({@link Geometry}), le doigt posé tient
+     * {@link Mouse#LEFT}, ses glissés s'ajoutent au déplacement relatif.
+     */
+    public Mouse mouse() {
+        return mouse;
+    }
+
+    private void pointAt(float x, float y) {
+        if (picture.width() <= 0 || picture.height() <= 0) {
+            return;
+        }
+        double fx = (x - picture.left) * geometry.width() / picture.width();
+        double fy = (y - picture.top) * geometry.height() / picture.height();
+        mouse.position(Math.max(0, Math.min(geometry.width() - 1, fx)), Math.max(0, Math.min(geometry.height() - 1, fy)));
     }
 
     private void haptic() {

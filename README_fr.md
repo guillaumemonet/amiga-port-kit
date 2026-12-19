@@ -49,10 +49,10 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.6.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.6.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.6.0")                  // Android (avec le lanceur)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.6.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.7.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.7.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.7.0")                  // Android (avec le lanceur)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.7.0"))            // ADF synthétiques
 }
 ```
 
@@ -247,7 +247,22 @@ pixels de l'image du jeu (`inside()`, `x()`, `y()`, quels que soient le rendu et
 et le déplacement relatif (`takeMotion()`, `takeWheel()`, lisibles depuis le fil du jeu) ;
 `w.grabMouse(true)` capture la souris au premier clic (pointeur caché, mouvement brut, pour viser
 dans les jeux en 3D ; ce clic-là ne va pas au jeu) jusqu'à la perte du focus (Alt+Tab) ou
-`releaseMouse()`.
+`releaseMouse()`. Sur Android (depuis 0.7.0), `screen.mouse()` donne les touchers sur l'image du
+jeu comme la même `Mouse` : la position en pixels de l'image, `LEFT` tenu tant que le doigt est
+posé, ses glissés en déplacement relatif.
+
+**Jeux en 3D** (depuis 0.7.0) : un jeu qui dessine lui-même sa 3D avec OpenGL implémente `GlGame`
+(`glInit(Gl)`, `scene()`, `render(Gl, largeur, hauteur, Render3D)`). `Gl` est le sous-ensemble commun
+à OpenGL 2.1 et OpenGL ES 2.0, avec les noms d'OpenGL : le même code tourne sur desktop et sur
+Android. Tant que `scene()` est vrai, le kit lie une image hors écran avec profondeur à la résolution
+de la 3D choisie et appelle `render` ; cette image passe ensuite par le rendu choisi (les scanlines
+restent sur les lignes Amiga), l'agrandissement et la place laissée par le pad tactile. Sinon
+`frame()` est montrée, comme en 2D (écrans fixes, menus). La résolution de la 3D (`Render3D` :
+`AMIGA`, la trame de l'Amiga (colonnes du jeu, lignes PAL) où le jeu dessine l'aspect d'origine en
+gros pixels ; `LORES`, la surface du jeu ;
+`HIRES`, le double ; `SCREEN`, celle de l'écran) est dans l'écran « Options » des jeux en 3D
+(`"render3d": true` dans `config_adf.json`), sur F10 pendant le jeu, et le jeu peut la proposer dans
+ses propres menus avec `settings.render3d(…)`. Démo : `./gradlew :kit-display-desktop:demo3d`.
 
 Android (`kit-display-android`) :
 
@@ -268,10 +283,10 @@ Démos : `./gradlew :kit-display-desktop:demo` (mire animée) et l'application `
    et, seulement si les ayants droit ont libéré les disquettes, `download.license` (`freeware` ou
    `permission`) et `download.files`.
 2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
-   `fr.eloane.kit:kit-launcher-desktop:0.6.0`, et `config_adf.json` copié dans les ressources :
+   `fr.eloane.kit:kit-launcher-desktop:0.7.0`, et `config_adf.json` copié dans les ressources :
    `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
    `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
-3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:0.6.0`,
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:0.7.0`,
    `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
    (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
    en Groovy :

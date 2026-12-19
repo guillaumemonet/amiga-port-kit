@@ -104,6 +104,11 @@ public final class GameScreen {
         return view;
     }
 
+    /** Les touchers sur l'image du jeu, comme une souris (voir {@link VirtualPad#mouse()}). */
+    public fr.eloane.kit.display.Mouse mouse() {
+        return touch.mouse();
+    }
+
     public VirtualPad touchPad() {
         return touch;
     }

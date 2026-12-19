@@ -71,7 +71,9 @@ public final class PortDisks {
     /** Réglages d'affichage et de commandes (écran « Options »), dans le stockage de l'application. */
     public static fr.eloane.kit.display.DisplaySettings settings(Context context) {
         File file = new File(context.getApplicationContext().getFilesDir(), fr.eloane.kit.display.DisplaySettings.FILE_NAME);
-        return fr.eloane.kit.display.DisplaySettings.load(file.toPath());
+        fr.eloane.kit.display.DisplaySettings s = fr.eloane.kit.display.DisplaySettings.load(file.toPath());
+        s.threeD(config(context).render3d());
+        return s;
     }
 
     /** Dossiers de stockage et de recherche des disquettes. */

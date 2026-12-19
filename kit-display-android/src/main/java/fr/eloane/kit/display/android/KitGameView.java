@@ -16,7 +16,9 @@ import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.GlGame;
 import fr.eloane.kit.display.PadMixer;
+import fr.eloane.kit.display.RenderTarget;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
@@ -39,6 +41,9 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
     private volatile int refreshRate = 60;
     private volatile boolean held;
     private EsPresenter presenter;
+    private final GlGame game3d;
+    private final AndroidGl es = new AndroidGl();
+    private final RenderTarget target = new RenderTarget();
     private int width = 1;
     private double pace;
     private int height = 1;
@@ -68,6 +73,10 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
         this.settings = settings;
         this.pad = pad;
         this.game = game;
+        this.game3d = game instanceof GlGame g3 ? g3 : null;
+        if (game3d != null) {
+            settings.threeD(true);
+        }
         this.strict = settings.strictSync(id);
         this.pacer = new FramePacer(50, strict);
         setEGLContextClientVersion(2);
@@ -152,6 +161,12 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         presenter = new EsPresenter();
+        if (game3d != null) {
+            // contexte neuf : tout ce qu'il contenait est perdu
+            target.forget();
+            game3d.glInit(es);
+            target.unbind(es);
+        }
     }
 
     @Override
@@ -170,7 +185,18 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
         for (int i = 0; i < steps; i++) {
             game.step(pad.step());
         }
-        presenter.draw(game.frame(), width, height, VirtualPad.pictureArea(width, height, settings), settings, geometry);
+        int[] area = VirtualPad.pictureArea(width, height, settings);
+        if (game3d != null && game3d.scene()) {
+            int[] place = EsPresenter.place(geometry, area, settings);
+            int[] size = RenderTarget.size(settings.render3d(), geometry, place[2], place[3]);
+            target.bind(es, size[0], size[1]);
+            game3d.render(es, size[0], size[1], settings.render3d());
+            target.unbind(es);
+            presenter.drawRendered(target.texture(), target.width(), target.height(), width, height, area, settings,
+                    geometry);
+        } else {
+            presenter.draw(game.frame(), width, height, area, settings, geometry);
+        }
         pacer.swapped(System.nanoTime());
     }
 }

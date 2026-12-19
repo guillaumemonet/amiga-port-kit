@@ -142,6 +142,10 @@ public final class OptionList {
     }
 
     private static void addPicture(List<Option> list, DisplaySettings s) {
+        if (s.threeD()) {
+            list.add(new Option("display", "render3d", values("render3d", DisplaySettings.Render3D.values()),
+                    () -> s.render3d().ordinal(), i -> s.render3d(DisplaySettings.Render3D.values()[i])));
+        }
         list.add(new Option("display", "shader", values("shader", DisplaySettings.Shader.values()),
                 () -> s.shader().ordinal(), i -> s.shader(DisplaySettings.Shader.values()[i])));
         DisplaySettings.Shader sh = s.shader();
@@ -209,6 +213,12 @@ public final class OptionList {
             Map.entry("window", "Taille de la fenêtre"),
             Map.entry("window.hint", "En multiples de l'image du jeu."),
             Map.entry("window.auto", "Automatique"),
+            Map.entry("render3d", "Résolution de la 3D"),
+            Map.entry("render3d.hint", "Amiga : les gros pixels d'origine. Écran : la 3D à la résolution de l'écran."),
+            Map.entry("render3d.amiga", "Amiga"),
+            Map.entry("render3d.lores", "Basse résolution"),
+            Map.entry("render3d.hires", "Haute résolution"),
+            Map.entry("render3d.screen", "Écran"),
             Map.entry("shader", "Rendu"),
             Map.entry("shader.hint", "Scanlines et CRT demandent une image assez grande. F12 change le rendu pendant le jeu."),
             Map.entry("shader.sharp", "Pixels nets"),
@@ -289,6 +299,12 @@ public final class OptionList {
             Map.entry("window", "Window size"),
             Map.entry("window.hint", "In multiples of the game's picture."),
             Map.entry("window.auto", "Automatic"),
+            Map.entry("render3d", "3D resolution"),
+            Map.entry("render3d.hint", "Amiga: the original chunky pixels. Screen: the 3D at the screen's resolution."),
+            Map.entry("render3d.amiga", "Amiga"),
+            Map.entry("render3d.lores", "Low resolution"),
+            Map.entry("render3d.hires", "High resolution"),
+            Map.entry("render3d.screen", "Screen"),
             Map.entry("shader", "Rendering"),
             Map.entry("shader.hint", "Scanlines and CRT need a large enough picture. F12 changes it during the game."),
             Map.entry("shader.sharp", "Sharp pixels"),

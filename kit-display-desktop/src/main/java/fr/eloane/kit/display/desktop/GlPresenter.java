@@ -2,6 +2,8 @@ package fr.eloane.kit.display.desktop;
 
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE;
+import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
+import static org.lwjgl.opengl.GL13.glActiveTexture;
 import static org.lwjgl.opengl.GL20.*;
 
 import fr.eloane.kit.display.DisplaySettings;
@@ -28,6 +30,7 @@ final class GlPresenter {
     private int uSub;
     private int uStrength;
     private int uCurve;
+    private int uRendered;
 
     GlPresenter() {
         quad.put(new float[] {-1, 1, 0, 0, 1, 1, 1, 0, -1, -1, 0, 1, 1, -1, 1, 1}).flip();
@@ -51,14 +54,45 @@ final class GlPresenter {
         use(s.shader());
         upload(f);
         int[] r = g.place(f.width(), f.height(), outWidth, outHeight, s);
+        quad(texture, textureWidth, textureHeight, f.width(), f.height(), g.subPixels(), false, r, outHeight, s);
+    }
+
+    /**
+     * Efface la sortie et dessine l'image qu'un jeu en 3D a rendue dans {@code tex}
+     * ({@code width × height}, toute la surface du jeu).
+     */
+    void drawRendered(int tex, int width, int height, int outWidth, int outHeight, DisplaySettings s, Geometry g) {
+        glViewport(0, 0, outWidth, outHeight);
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (outWidth <= 0 || outHeight <= 0) {
+            return;
+        }
+        use(s.shader());
+        int[] r = g.place(g.width(), g.height(), outWidth, outHeight, s);
+        // une ligne Amiga fait height / (hauteur en lignes Amiga) pixels de cette image
+        float sub = (float) height * g.subPixels() / g.height();
+        quad(tex, width, height, width, height, sub, true, r, outHeight, s);
+    }
+
+    /** La zone de l'écran où le jeu est montré : {x, y, largeur, hauteur} depuis le haut. */
+    static int[] area(Geometry g, int outWidth, int outHeight, DisplaySettings s) {
+        return g.place(g.width(), g.height(), outWidth, outHeight, s);
+    }
+
+    private void quad(int tex, int texW, int texH, int w, int h, float sub, boolean rendered, int[] r, int outHeight,
+            DisplaySettings s) {
         glViewport(r[0], outHeight - r[1] - r[3], r[2], r[3]);
         glUseProgram(program);
-        glUniform2f(uTexSize, textureWidth, textureHeight);
-        glUniform2f(uSize, f.width(), f.height());
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glUniform2f(uTexSize, texW, texH);
+        glUniform2f(uSize, w, h);
         glUniform2f(uOut, r[2], r[3]);
-        glUniform1f(uSub, g.subPixels());
+        glUniform1f(uSub, sub);
         glUniform1f(uStrength, Shaders.strength(s.scanlines()));
         glUniform1f(uCurve, s.curvature() ? 1 : 0);
+        glUniform1f(uRendered, rendered ? 1 : 0);
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(0, 4, GL_FLOAT, false, 16, quad);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -113,6 +147,7 @@ final class GlPresenter {
         uSub = glGetUniformLocation(program, "uSub");
         uStrength = glGetUniformLocation(program, "uStrength");
         uCurve = glGetUniformLocation(program, "uCurve");
+        uRendered = glGetUniformLocation(program, "uRendered");
         glUseProgram(0);
     }
 

@@ -12,7 +12,9 @@ package fr.eloane.kit.display;
  *   <li>{@code uTexSize} : taille de la texture ; {@code uSize} : taille de l'image dedans ;</li>
  *   <li>{@code uOut} : taille de l'image à l'écran, en pixels ;</li>
  *   <li>{@code uSub} : pixels d'image par pixel Amiga ({@link Geometry#subPixels}) ;</li>
- *   <li>{@code uStrength} : intensité des scanlines, de 0 à 1 ; {@code uCurve} : 1 pour l'écran bombé.</li>
+ *   <li>{@code uStrength} : intensité des scanlines, de 0 à 1 ; {@code uCurve} : 1 pour l'écran bombé ;</li>
+ *   <li>{@code uRendered} : 1 pour une image dessinée par OpenGL ({@link GlGame}) : couleurs RGB et
+ *       lignes de bas en haut ; 0 (par défaut) pour une {@link Frame}.</li>
  * </ul>
  */
 public final class Shaders {
@@ -44,11 +46,15 @@ public final class Shaders {
             uniform float uSub;
             uniform float uStrength;
             uniform float uCurve;
+            uniform float uRendered;
             varying vec2 vUv;
 
-            // couleur au point donné en pixels de l'image, sans sortir de l'image
+            // couleur au point donné en pixels de l'image (depuis le haut), sans sortir de l'image
             vec3 fetch(vec2 texel) {
                 texel = clamp(texel, vec2(0.5), uSize - 0.5);
+                if (uRendered > 0.5) {
+                    return texture2D(uTex, vec2(texel.x, uSize.y - texel.y) / uTexSize).rgb;
+                }
                 return texture2D(uTex, texel / uTexSize).bgr;
             }
 

@@ -22,6 +22,17 @@ dependencies {
     }
 }
 
+// Démo du mode 3D : ./gradlew :kit-display-desktop:demo3d — cube qui tourne, tir : résolution suivante
+tasks.register<JavaExec>("demo3d") {
+    group = "application"
+    description = "Ouvre la fenêtre du kit sur un cube en 3D (GlGame)."
+    classpath = project.extensions.getByType<SourceSetContainer>()["test"].runtimeClasspath
+    mainClass.set("fr.eloane.kit.display.desktop.CubeDemo")
+    for (k in listOf("kit.screenshot", "kit.screenshot.after", "kit.sync")) {
+        System.getProperty(k)?.let { systemProperty(k, it) }
+    }
+}
+
 // Démo : ./gradlew :kit-display-desktop:demo — mire animée, pour essayer rendus, plein écran et manettes
 tasks.register<JavaExec>("demo") {
     group = "application"

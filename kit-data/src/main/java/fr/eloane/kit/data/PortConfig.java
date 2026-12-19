@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
  * {
  *   "game": "Demo Game",
  *   "id": "demo-game",                       // facultatif : déduit de "game"
+ *   "render3d": false,                             // facultatif : le jeu dessine en 3D (résolution dans les Options)
  *   "data": {
  *     "required": true,
  *     "format": "ADF",                             // "ADF" ou "none" (jeu sans disquette)
@@ -46,8 +47,9 @@ import java.util.stream.Collectors;
  * @param game nom du jeu, affiché à l'utilisateur
  * @param id   identifiant court du portage, utilisé pour le dossier de données
  * @param data ce que le portage attend comme données d'origine
+ * @param render3d le jeu dessine en 3D : l'écran « Options » propose la résolution de la 3D
  */
-public record PortConfig(String game, String id, Data data) {
+public record PortConfig(String game, String id, Data data, boolean render3d) {
 
     /** Nom de la ressource et du fichier de configuration. */
     public static final String FILE_NAME = "config_adf.json";
@@ -56,6 +58,10 @@ public record PortConfig(String game, String id, Data data) {
         Objects.requireNonNull(game, "game");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(data, "data");
+    }
+
+    public PortConfig(String game, String id, Data data) {
+        this(game, id, data, false);
     }
 
     /**
@@ -283,7 +289,7 @@ public record PortConfig(String game, String id, Data data) {
         }
         Data data = new Data(bool(d, "required", true), format,
                 bool(d, "localImport", true), disks, download, files);
-        return new PortConfig(game, id, data);
+        return new PortConfig(game, id, data, bool(root, "render3d", false));
     }
 
     private static URI http(String url, String where) {

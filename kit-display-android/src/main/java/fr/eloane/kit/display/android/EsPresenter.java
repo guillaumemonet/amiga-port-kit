@@ -28,6 +28,7 @@ final class EsPresenter {
     private int uSub;
     private int uStrength;
     private int uCurve;
+    private int uRendered;
 
     /** À appeler à chaque nouvelle surface (le contexte, et tout ce qu'il contenait, est neuf). */
     EsPresenter() {
@@ -54,16 +55,43 @@ final class EsPresenter {
         upload(f);
         // dans la zone laissée par le pad tactile habillé : {x, y, largeur, hauteur}, depuis le haut
         int[] r = g.place(f.width(), f.height(), area[2], area[3], s);
+        quad(texture, textureWidth, textureHeight, f.width(), f.height(), g.subPixels(), false, area, r, outHeight, s);
+    }
+
+    /** La place du jeu à l'écran, dans la zone {@code area} : {x, y, largeur, hauteur} depuis le haut. */
+    static int[] place(Geometry g, int[] area, DisplaySettings s) {
+        int[] r = g.place(g.width(), g.height(), area[2], area[3], s);
+        return new int[] {area[0] + r[0], area[1] + r[1], r[2], r[3]};
+    }
+
+    /** Efface la sortie et dessine l'image qu'un jeu en 3D a rendue dans {@code tex}. */
+    void drawRendered(int tex, int width, int height, int outWidth, int outHeight, int[] area, DisplaySettings s,
+            Geometry g) {
+        GLES20.glViewport(0, 0, outWidth, outHeight);
+        GLES20.glClearColor(0, 0, 0, 1);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+        if (outWidth <= 0 || outHeight <= 0) {
+            return;
+        }
+        use(s.shader());
+        int[] r = g.place(g.width(), g.height(), area[2], area[3], s);
+        float sub = (float) height * g.subPixels() / g.height();
+        quad(tex, width, height, width, height, sub, true, area, r, outHeight, s);
+    }
+
+    private void quad(int tex, int texW, int texH, int w, int h, float sub, boolean rendered, int[] area, int[] r,
+            int outHeight, DisplaySettings s) {
         GLES20.glViewport(area[0] + r[0], outHeight - area[1] - r[1] - r[3], r[2], r[3]);
         GLES20.glUseProgram(program);
-        GLES20.glUniform2f(uTexSize, textureWidth, textureHeight);
-        GLES20.glUniform2f(uSize, f.width(), f.height());
+        GLES20.glUniform2f(uTexSize, texW, texH);
+        GLES20.glUniform2f(uSize, w, h);
         GLES20.glUniform2f(uOut, r[2], r[3]);
-        GLES20.glUniform1f(uSub, g.subPixels());
+        GLES20.glUniform1f(uSub, sub);
         GLES20.glUniform1f(uStrength, Shaders.strength(s.scanlines()));
         GLES20.glUniform1f(uCurve, s.curvature() ? 1 : 0);
+        GLES20.glUniform1f(uRendered, rendered ? 1 : 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
         quad.position(0);
         GLES20.glEnableVertexAttribArray(0);
         GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, 16, quad);
@@ -119,6 +147,7 @@ final class EsPresenter {
         uSub = GLES20.glGetUniformLocation(program, "uSub");
         uStrength = GLES20.glGetUniformLocation(program, "uStrength");
         uCurve = GLES20.glGetUniformLocation(program, "uCurve");
+        uRendered = GLES20.glGetUniformLocation(program, "uRendered");
     }
 
     private static int link(String fragment) {

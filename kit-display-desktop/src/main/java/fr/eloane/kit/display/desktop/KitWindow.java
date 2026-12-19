@@ -8,8 +8,10 @@ import fr.eloane.kit.display.Frame;
 import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.GlGame;
 import fr.eloane.kit.display.Mouse;
 import fr.eloane.kit.display.PadMixer;
+import fr.eloane.kit.display.RenderTarget;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -31,7 +33,8 @@ import org.lwjgl.opengl.GLCapabilities;
  * w.run(game);   // rend la main quand la fenêtre est fermée
  * }</pre>
  *
- * <p>Touches du kit : F11 ou Alt+Entrée pour le plein écran, F12 pour changer de rendu. Par
+ * <p>Touches du kit : F11 ou Alt+Entrée pour le plein écran, F12 pour changer de rendu, F10 pour
+ * changer la résolution de la 3D (jeux {@link GlGame}). Par
  * défaut les flèches sont les directions et Ctrl le tir ; {@link #bind} en ajoute d'autres.
  *
  * <p>Souris : {@link #bindMouse} fait tenir un bouton de la manette par un bouton de la souris,
@@ -81,6 +84,7 @@ public final class KitWindow {
     private KeyListener listener = (key, scancode, pressed, mods) -> { };
     private long window;
     private GpuInfo gpu;
+    private GLCapabilities caps;
     private GlPresenter presenter;
     private final int[] windowed = new int[4];
     private boolean fullscreen;
@@ -229,7 +233,7 @@ public final class KitWindow {
         }
         glfwSetWindowPos(window, (desk.width() - size[0]) / 2, (desk.height() - size[1]) / 2);
         glfwMakeContextCurrent(window);
-        GLCapabilities caps = GL.createCapabilities();
+        caps = GL.createCapabilities();
         gpu = GpuInfo.current(caps);
         System.out.println("Graphics: " + gpu.summary() + " (" + gpu.vendor() + ")");
         if (!gpu.shaders()) {
@@ -293,8 +297,23 @@ public final class KitWindow {
     private static final int SHOT_AFTER = Integer.getInteger("kit.screenshot.after", 300);
     private int pictures;
 
-    /** Fait tourner le jeu jusqu'à la fermeture de la fenêtre, puis la détruit. */
+    /**
+     * Fait tourner le jeu jusqu'à la fermeture de la fenêtre, puis la détruit. Un {@link GlGame}
+     * dessine lui-même sa 3D, dans une image hors écran à la résolution choisie.
+     */
     public void run(Game game) {
+        GlGame game3d = game instanceof GlGame g3 ? g3 : null;
+        LwjglGl gl = null;
+        RenderTarget target = new RenderTarget();
+        if (game3d != null) {
+            gl = new LwjglGl(caps);
+            if (!gl.framebuffers()) {
+                throw new IllegalStateException("The graphics card's driver cannot draw off screen (framebuffer objects)");
+            }
+            settings.threeD(true);
+            game3d.glInit(gl);
+            target.unbind(gl);
+        }
         glfwShowWindow(window);
         FramePacer pacer = new FramePacer(50, settings.strictSync(id));
         int[] fw = new int[1];
@@ -312,12 +331,24 @@ public final class KitWindow {
                 for (int i = 0; i < steps; i++) {
                     game.step(pad.step());
                 }
-                Frame f = game.frame();
                 glfwGetFramebufferSize(window, fw, fh);
-                presenter.draw(f, fw[0], fh[0], settings, geometry);
-                if (f != null) {
-                    lastFrame = new int[] {f.width(), f.height()};
-                    lastPlace = geometry.place(f.width(), f.height(), fw[0], fh[0], settings);
+                if (game3d != null && game3d.scene() && fw[0] > 0 && fh[0] > 0) {
+                    int[] area = GlPresenter.area(geometry, fw[0], fh[0], settings);
+                    int[] size = RenderTarget.size(settings.render3d(), geometry, area[2], area[3]);
+                    target.bind(gl, size[0], size[1]);
+                    game3d.render(gl, size[0], size[1], settings.render3d());
+                    target.unbind(gl);
+                    presenter.drawRendered(target.texture(), target.width(), target.height(), fw[0], fh[0],
+                            settings, geometry);
+                    lastFrame = new int[] {geometry.width(), geometry.height()};
+                    lastPlace = area;
+                } else {
+                    Frame f = game.frame();
+                    presenter.draw(f, fw[0], fh[0], settings, geometry);
+                    if (f != null) {
+                        lastFrame = new int[] {f.width(), f.height()};
+                        lastPlace = geometry.place(f.width(), f.height(), fw[0], fh[0], settings);
+                    }
                 }
                 if (++pictures == SHOT_AFTER && SHOT != null) {
                     Screenshot.save(fw[0], fh[0], java.nio.file.Path.of(SHOT));
@@ -476,6 +507,16 @@ public final class KitWindow {
                 setFullscreen(!fullscreen);
                 settings.fullscreen(fullscreen);
                 settings.save();
+            }
+            return;
+        }
+        if (key == GLFW_KEY_F10 && settings.threeD()) {
+            if (pressed) {
+                DisplaySettings.Render3D[] all = DisplaySettings.Render3D.values();
+                DisplaySettings.Render3D next = all[(settings.render3d().ordinal() + 1) % all.length];
+                settings.render3d(next);
+                settings.save();
+                System.out.println("3D resolution: " + next);
             }
             return;
         }
