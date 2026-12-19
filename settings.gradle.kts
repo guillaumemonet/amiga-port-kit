@@ -8,7 +8,8 @@ pluginManagement {
 
 rootProject.name = "amiga-port-kit"
 
-include("kit-adf", "kit-data", "kit-display", "kit-launcher-desktop", "kit-display-desktop")
+include("kit-adf", "kit-data", "kit-display", "kit-launcher-desktop", "kit-display-desktop", "kit-audio",
+        "kit-audio-desktop")
 
 // Modules Android : seulement si un SDK est disponible (local.properties ou ANDROID_HOME),
 // pour que le build desktop fonctionne aussi sur une machine sans Android.
@@ -19,7 +20,7 @@ val sdk = run {
     props.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
 }
 if (sdk != null && file(sdk).isDirectory) {
-    include("kit-launcher-android", "kit-display-android", "demo-android")
+    include("kit-launcher-android", "kit-display-android", "kit-audio-android", "demo-android")
 } else {
     logger.lifecycle("amiga-port-kit : pas de SDK Android, modules Android ignorés")
 }

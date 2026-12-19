@@ -319,9 +319,23 @@ public final class KitWindow {
         int[] fw = new int[1];
         int[] fh = new int[1];
         double pace = 0;
+        boolean iconified = false;
         try {
             while (!glfwWindowShouldClose(window) && !closeRequested) {
                 glfwPollEvents();
+                // fenêtre réduite : le jeu attend (pas de pas, son coupé) jusqu'à son retour
+                boolean nowIconified = glfwGetWindowAttrib(window, GLFW_ICONIFIED) == GLFW_TRUE;
+                if (nowIconified != iconified) {
+                    iconified = nowIconified;
+                    game.paused(iconified);
+                    if (!iconified) {
+                        pacer.reset(); // pas de rattrapage du temps passé réduit
+                    }
+                }
+                if (iconified) {
+                    glfwWaitEventsTimeout(0.1);
+                    continue;
+                }
                 pad.set(PadMixer.GAMEPAD, settings.gamepads() ? gamepads.poll() : 0);
                 int steps = pacer.stepsDue(refreshRate(), System.nanoTime());
                 if (pacer.stepsPerSecond() != pace) {

@@ -36,6 +36,9 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
 | `kit-display-android` | game screen: OpenGL ES, renderings, touch pad, gamepads | Android 8+ (API 26) |
+| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker replayer, audio thread | Java 17, Android 8+ |
+| `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
+| `kit-audio-android` | Android sound output: AudioTrack | Android 8+ (API 26) |
 | `demo-android` | demo application | Android |
 
 ## Using it in a port
@@ -50,10 +53,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.7.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.7.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.7.0")                  // Android (with the launcher)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.7.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.8.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.8.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.8.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.8.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.8.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.8.0"))            // synthetic ADFs
 }
 ```
 
@@ -272,6 +277,38 @@ setContentView(screen.view());
 ```
 
 Demos: `./gradlew :kit-display-desktop:demo` (moving test pattern) and the `demo-android` app.
+
+## Sound (`kit-audio`, since 0.8.0)
+
+One `Mixer` per game sums its sources into a 16-bit stereo stream (master volume, soft limiter);
+a `Speaker` plays it on the kit's audio thread, through OpenAL on desktop (Java Sound if OpenAL does
+not open, `-Dkit.audio=openal|javasound|none` to force) and AudioTrack on Android.
+
+- `Paula`: the Amiga's four channels. A block (`play`, or `trigger` without touching the loop) then
+  the latched loop (`loop`, endless or a number of times); `ended()` counts the sounds that reached
+  their end (the original's audio interrupt). Period (PAL clock / period), volume 0-64, per-channel
+  gain (smoothed), channels 0+3 left and 1+2 right with a configurable `crossfeed`, nearest or
+  linear reading, A500 "LED" filter. `Ticker`s (a module replayer, a game's sound routine) run during
+  the rendering, to the sample.
+- `ProTracker`: PT2.3 replayer (every effect and its quirks, CIA tempo, E0x drives the LED filter)
+  on a `Paula`, `Module` reading the MOD files. `volume`, `fadeOut`, `loops`. The channels are shared
+  with the game's sound effects as on the Amiga: `effect(channel, ...)` borrows a channel for one
+  sound, the music takes it back at its next note.
+- Pause: `Game.paused(boolean)` (kit-display) is called when the window is minimised, the Android
+  application goes to the background or the Options screen opens; the game calls `speaker.pause`.
+
+```java
+Mixer mixer = new Mixer();                       // 44.1 kHz
+Paula paula = mixer.paula();
+ProTracker music = ProTracker.of(modBytes, paula);
+Speaker speaker = DesktopAudio.start(mixer);     // Android: AndroidAudio.start(mixer)
+music.start();
+music.effect(2, sample, 0, sample.length, 428, 64);
+...
+speaker.close();
+```
+
+`./gradlew :kit-audio-desktop:listen -Pmod=<file.mod>` plays a module through the kit's output.
 
 ## Integrating the kit into a port
 

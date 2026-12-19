@@ -22,6 +22,14 @@ public interface Game {
     default void pace(double stepsPerSecond) {
     }
 
+    /**
+     * Le jeu est mis en attente (fenêtre réduite, application en arrière-plan, écran « Options »
+     * ouvert) ou repart : les pas s'arrêtent pendant l'attente, le son doit se taire
+     * ({@code Speaker.pause} de kit-audio). Peut venir d'un autre fil que {@link #step}.
+     */
+    default void paused(boolean on) {
+    }
+
     /** L'affichage se ferme (fenêtre fermée, activité détruite) : le jeu arrête son fil s'il en a un. */
     default void close() {
     }

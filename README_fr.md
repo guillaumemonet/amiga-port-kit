@@ -37,6 +37,9 @@ jamais monétisés.
 | `kit-display-desktop` | fenêtre du jeu : OpenGL, plein écran, rendus, clavier, manettes | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | activité de démarrage et « Options » Android | Android 8+ (API 26) |
 | `kit-display-android` | écran de jeu : OpenGL ES, rendus, pad tactile, manettes | Android 8+ (API 26) |
+| `kit-audio` | son : mélangeur, puce Paula (4 voies, filtre LED), lecteur ProTracker, fil audio | Java 17, Android 8+ |
+| `kit-audio-desktop` | sortie son desktop : OpenAL, Java Sound en secours | Java 17 (LWJGL 3) |
+| `kit-audio-android` | sortie son Android : AudioTrack | Android 8+ (API 26) |
 | `demo-android` | application de démonstration | Android |
 
 ## Utilisation dans un portage
@@ -52,10 +55,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.7.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.7.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.7.0")                  // Android (avec le lanceur)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.7.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.8.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.8.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.8.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.8.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.8.0")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.8.0"))            // ADF synthétiques
 }
 ```
 
@@ -283,6 +288,39 @@ setContentView(screen.view());
 ```
 
 Démos : `./gradlew :kit-display-desktop:demo` (mire animée) et l'application `demo-android`.
+
+## Son (`kit-audio`, depuis 0.8.0)
+
+Un `Mixer` par jeu additionne ses sources en un flux stéréo 16 bits (volume général, limiteur
+doux) ; un `Speaker` le joue sur le fil audio du kit, par OpenAL sur desktop (Java Sound si OpenAL
+ne s'ouvre pas, `-Dkit.audio=openal|javasound|none` pour forcer) et AudioTrack sur Android.
+
+- `Paula` : les quatre voies de l'Amiga. Un bloc (`play`, ou `trigger` sans toucher à la boucle)
+  puis la boucle mémorisée (`loop`, sans fin ou un nombre de fois) ; `ended()` compte les sons
+  arrivés à leur fin (l'interruption audio de l'original). Période (horloge PAL / période), volume
+  0-64, gain par voie (lissé), voies 0+3 à gauche et 1+2 à droite avec un `crossfeed` réglable,
+  lecture bloquée ou linéaire, filtre « LED » de l'A500. Des `Ticker`s (lecteur de module, routine
+  de sons d'un jeu) tournent pendant le rendu, à l'échantillon près.
+- `ProTracker` : lecteur PT2.3 (tous les effets et leurs défauts, tempo CIA, E0x commande le filtre
+  LED) sur une `Paula`, `Module` pour lire les fichiers MOD. `volume`, `fadeOut`, `loops`. Les
+  voies sont partagées avec les bruitages du jeu comme sur l'Amiga : `effect(voie, ...)` prête une
+  voie le temps d'un son, la musique la reprend à sa note suivante.
+- Pause : `Game.paused(boolean)` (kit-display) est appelé quand la fenêtre est réduite,
+  l'application Android passe en arrière-plan ou l'écran Options s'ouvre ; le jeu appelle
+  `speaker.pause`.
+
+```java
+Mixer mixer = new Mixer();                       // 44,1 kHz
+Paula paula = mixer.paula();
+ProTracker music = ProTracker.of(octetsDuModule, paula);
+Speaker speaker = DesktopAudio.start(mixer);     // Android : AndroidAudio.start(mixer)
+music.start();
+music.effect(2, echantillon, 0, echantillon.length, 428, 64);
+...
+speaker.close();
+```
+
+`./gradlew :kit-audio-desktop:listen -Pmod=<fichier.mod>` joue un module par la sortie du kit.
 
 ## Intégrer le kit dans un portage
 

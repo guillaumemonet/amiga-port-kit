@@ -40,6 +40,8 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
     private final boolean strict;
     private volatile int refreshRate = 60;
     private volatile boolean held;
+    private boolean resumed = true;
+    private boolean pausedSent;
     private EsPresenter presenter;
     private final GlGame game3d;
     private final AndroidGl es = new AndroidGl();
@@ -108,14 +110,33 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
     /** Met le jeu en attente (écran « Options » ouvert) : l'image reste, les pas s'arrêtent. */
     public void hold(boolean on) {
         held = on;
+        updatePaused();
         if (!on) {
             queueEvent(pacer::reset);
         }
     }
 
     @Override
+    public void onPause() {
+        resumed = false;
+        updatePaused();
+        super.onPause();
+    }
+
+    /** Le jeu attend quand l'application est en arrière-plan ou que l'écran « Options » est ouvert. */
+    private void updatePaused() {
+        boolean p = held || !resumed;
+        if (p != pausedSent) {
+            pausedSent = p;
+            game.paused(p);
+        }
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        resumed = true;
+        updatePaused();
         readRefreshRate();
         queueEvent(pacer::reset);
     }

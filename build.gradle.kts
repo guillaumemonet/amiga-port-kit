@@ -9,7 +9,7 @@ plugins {
 
 allprojects {
     group = "fr.eloane.kit"
-    version = "0.7.0"
+    version = "0.8.0"
     repositories {
         google()
         mavenCentral()
@@ -22,12 +22,11 @@ extra["studioLogo"] = studioLogo
 
 // Modules Java purs (les modules Android ont leur propre build).
 configure(listOf(project(":kit-adf"), project(":kit-data"), project(":kit-display"), project(":kit-launcher-desktop"),
-        project(":kit-display-desktop"))) {
+        project(":kit-display-desktop"), project(":kit-audio"), project(":kit-audio-desktop"))) {
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")
     // Avec Android, le lint de demo-android vérifie aussi ces modules (API disponibles dès minSdk 26).
-    if (rootProject.findProject(":kit-launcher-android") != null && name != "kit-launcher-desktop"
-            && name != "kit-display-desktop") {
+    if (rootProject.findProject(":kit-launcher-android") != null && !name.endsWith("-desktop")) {
         apply(plugin = "com.android.lint")
     }
 
