@@ -18,6 +18,9 @@ que chaque portage refaisait de son côté, écrit une fois.
   progression cyan → rouge en bas, puis, si elles manquent, un écran qui propose de les importer,
   de les télécharger ou d'ouvrir la page de téléchargement, avec un lien vers le site du studio.
   Sur **desktop** (Swing, avant l'ouverture du moteur) et sur **Android**.
+- **Affichage et commandes** : l'image du jeu calée sur l'écran (rythme 50 Hz), rendus (pixels
+  nets, scanlines, CRT), plein écran, clavier, manettes et pad tactile Android, avec un écran
+  **« Options »** dans le lanceur.
 
 Aucune donnée de jeu n'est fournie : le joueur apporte ses propres fichiers. Les portages ne sont
 jamais monétisés.
@@ -26,8 +29,11 @@ jamais monétisés.
 |---|---|---|
 | `kit-adf` | lecture des images de disquettes et des archives LHA | Java 17, Android 8+ |
 | `kit-data` | `config_adf.json`, recherche, identification, import, téléchargement, volume des disquettes en mémoire | Java 17, Android 8+ |
-| `kit-launcher-desktop` | écran de démarrage desktop | Java 17 (Swing) |
-| `kit-launcher-android` | activité de démarrage Android | Android 8+ (API 26) |
+| `kit-display` | réglages, rythme 50 Hz, shaders, manette logique, disposition du pad tactile | Java 17, Android 8+ |
+| `kit-launcher-desktop` | écrans de démarrage et « Options » desktop | Java 17 (Swing) |
+| `kit-display-desktop` | fenêtre du jeu : OpenGL, plein écran, rendus, clavier, manettes | Java 17 (LWJGL 3) |
+| `kit-launcher-android` | activité de démarrage et « Options » Android | Android 8+ (API 26) |
+| `kit-display-android` | écran de jeu : OpenGL ES, rendus, pad tactile, manettes | Android 8+ (API 26) |
 | `demo-android` | application de démonstration | Android |
 
 ## Utilisation dans un portage
@@ -43,9 +49,10 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.3.0")                 // desktop
-    implementation("fr.eloane.kit:kit-launcher-android:0.3.0")                 // Android
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.3.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.4.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.4.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.4.0")                  // Android (avec le lanceur)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.4.0"))            // ADF synthétiques
 }
 ```
 
@@ -186,16 +193,62 @@ aussi copier ses fichiers dans `Android/data/<paquet>/files/adf`.
 Le téléchargement direct (`download.files`) n'est proposé que si l'application déclare
 `<uses-permission android:name="android.permission.INTERNET" />` : le kit ne l'ajoute pas lui-même.
 
+## Affichage et commandes
+
+Depuis la 0.4.0, le kit affiche aussi le jeu, sur desktop et sur Android, avec le même code pour le
+rythme et les rendus :
+
+- **Rythme 50 Hz** (`FramePacer`) : un pas du jeu toutes les k images sur un écran proche d'un
+  multiple de 50 Hz (100, 144, 150 Hz…), sinon un motif fixe compté en images (5 pas toutes les 6 à
+  60 Hz), et l'horloge quand le pilote n'attend pas l'écran ou avec `-D<id>.sync=50`.
+- **Rendus** (shaders GLSL communs à OpenGL 2.1 et OpenGL ES 2.0) : pixels nets, lissé, scanlines,
+  écran CRT (faisceau, grille de couleurs, courbure au choix) ; agrandissement entier ou ajusté,
+  pixels carrés ou 4:3.
+- **Commandes** : une manette logique (`Button`, `Pad`) : clavier, manettes (base SDL de GLFW sur
+  desktop, périphériques d'Android), et sur Android un **pad tactile** décrit par le portage
+  (`TouchKey` : boutons d'action à droite, petits boutons en haut), caché quand une manette sert.
+- **Écran « Options »** dans les deux lanceurs (bouton de l'écran des disquettes manquantes, ou
+  « Options » / `O` pendant le logo) : mode, écran, résolution, taille de la fenêtre, rendu,
+  agrandissement, proportions, synchronisation, manettes, taille, opacité et vibration du pad
+  tactile. Enregistré dans `display.properties` (`~/.amiga-ports/<id>/` sur desktop, stockage de
+  l'application sur Android).
+
+Desktop (`kit-display-desktop`, LWJGL) :
+
+```java
+KitWindow w = KitWindow.tryOpen("Mon jeu", "monjeu", Geometry.of(320, 256));  // null sans OpenGL 2
+w.bind(GLFW_KEY_SPACE, Button.FIRE).onKey((key, scancode, pressed, mods) -> { /* touches du jeu */ });
+w.run(game);   // Game : step(Pad) 50 fois par seconde, frame() → Frame(int[] 0xRRGGBB, l, h)
+```
+
+F11 ou Alt+Entrée passent en plein écran (un mode multiple de 50 Hz si l'écran en propose), F12
+change de rendu. Un jeu qui tourne sur son propre fil passe par `ThreadedGame` (`present` /
+`waitFrame`). Pour les essais, `-Dkit.screenshot=<fichier.png>` enregistre l'image
+`-Dkit.screenshot.after` (300) et ferme.
+
+Android (`kit-display-android`) :
+
+```java
+screen = new GameScreen(this, game, Geometry.of(320, 256), List.of(
+        TouchKey.action(Button.FIRE, "FIRE"),
+        TouchKey.top(Button.START, "PAUSE", TouchKey.Place.TOP_RIGHT)));
+setContentView(screen.view());
+// onPause/onResume → screen.onPause()/onResume() ; dispatchKeyEvent → screen.onKey(e) ;
+// dispatchGenericMotionEvent → screen.onMotion(e) ; commandes pour le fil du jeu → screen.queue(...)
+```
+
+Démos : `./gradlew :kit-display-desktop:demo` (mire animée) et l'application `demo-android`.
+
 ## Intégrer le kit dans un portage
 
 1. `config_adf.json` à la racine du dépôt du portage, avec les `sha256` des disquettes attendues
    et, seulement si les ayants droit ont libéré les disquettes, `download.license` (`freeware` ou
    `permission`) et `download.files`.
 2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
-   `fr.eloane.kit:kit-launcher-desktop:0.3.0`, et `config_adf.json` copié dans les ressources :
+   `fr.eloane.kit:kit-launcher-desktop:0.4.0`, et `config_adf.json` copié dans les ressources :
    `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
    `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
-3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-launcher-android:0.3.0`,
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:0.4.0`,
    `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
    (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
    en Groovy :
@@ -216,14 +269,16 @@ Le téléchargement direct (`download.files`) n'est proposé que si l'applicatio
        onVariants(selector().all()) { v -> v.sources.assets?.addGeneratedSourceDirectory(portConfigAsset, { it.outputDir }) }
    }
    ```
-4. Supprimer le code du portage que le kit remplace (dialogues de disquettes, import,
-   téléchargement).
+4. Affichage : `KitWindow` sur desktop et `GameScreen` sur Android, avec un `Game` commun aux deux
+   dans le code sans plateforme du portage.
+5. Supprimer le code du portage que le kit remplace (dialogues de disquettes, import,
+   téléchargement, fenêtre, rythme, commandes tactiles).
 
 ## Construire
 
 ```
 ./gradlew build                     # modules Java et tests
-./gradlew :demo-android:lintDebug   # vérifie aussi kit-adf et kit-data pour Android 8
+./gradlew :demo-android:lintDebug   # vérifie aussi kit-adf, kit-data et kit-display pour Android 8
 ```
 
 Les modules Android ne sont inclus que si un SDK est connu (`local.properties` ou `ANDROID_HOME`).

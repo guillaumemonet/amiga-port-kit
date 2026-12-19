@@ -18,6 +18,9 @@ every port used to rewrite on its own, written once.
   progress bar at the bottom, then, if data is missing, a screen offering to import it, download
   it or open the download page, with a link to the studio's website. On **desktop** (Swing, before
   the engine opens) and on **Android**.
+- **Display and controls**: the game's picture in step with the screen (50 Hz pace), renderings
+  (sharp pixels, scanlines, CRT), full screen, keyboard, gamepads and Android touch pad, with an
+  **Options** screen in the launcher.
 
 No game data is provided: players bring their own files. The ports are never monetized.
 
@@ -25,8 +28,11 @@ No game data is provided: players bring their own files. The ports are never mon
 |---|---|---|
 | `kit-adf` | disk image and LHA archive reading | Java 17, Android 8+ |
 | `kit-data` | `config_adf.json`, search, identification, import, download, in-memory disk volume | Java 17, Android 8+ |
-| `kit-launcher-desktop` | desktop start-up screen | Java 17 (Swing) |
-| `kit-launcher-android` | Android start-up activity | Android 8+ (API 26) |
+| `kit-display` | settings, 50 Hz pace, shaders, logical pad, touch pad layout | Java 17, Android 8+ |
+| `kit-launcher-desktop` | desktop start-up and Options screens | Java 17 (Swing) |
+| `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
+| `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
+| `kit-display-android` | game screen: OpenGL ES, renderings, touch pad, gamepads | Android 8+ (API 26) |
 | `demo-android` | demo application | Android |
 
 ## Using it in a port
@@ -41,9 +47,10 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.3.0")                 // desktop
-    implementation("fr.eloane.kit:kit-launcher-android:0.3.0")                 // Android
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.3.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.4.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.4.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.4.0")                  // Android (with the launcher)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.4.0"))            // synthetic ADFs
 }
 ```
 
@@ -179,16 +186,61 @@ picker and are copied into the app's storage; players can also copy their files 
 Direct download (`download.files`) is only offered if the app declares
 `<uses-permission android:name="android.permission.INTERNET" />`: the kit does not add it itself.
 
+## Display and controls
+
+Since 0.4.0 the kit also shows the game, on desktop and on Android, with the same code for the pace
+and the renderings:
+
+- **50 Hz pace** (`FramePacer`): the game steps once every k pictures on a screen near a multiple of
+  50 Hz (100, 144, 150 Hz…), otherwise with a fixed pattern counted in pictures (5 steps every 6 at
+  60 Hz), and on the clock when the driver does not wait for the screen or with `-D<id>.sync=50`.
+- **Renderings** (GLSL shaders shared by OpenGL 2.1 and OpenGL ES 2.0): sharp pixels, smooth,
+  scanlines, CRT screen (beam, colour mask, optional curve); whole or fitted scaling, square pixels
+  or 4:3.
+- **Controls**: one logical pad (`Button`, `Pad`): keyboard, gamepads (GLFW's SDL database on
+  desktop, Android's input devices), and on Android a **touch pad** described by the port
+  (`TouchKey`: action buttons on the right, small buttons at the top), hidden while a gamepad is used.
+- **Options screen** in both launchers (button on the missing-disks screen, or "Options" / `O`
+  during the logo): mode, screen, resolution, window size, rendering, scaling, aspect, pace,
+  gamepads, touch pad size, opacity and vibration. Saved in `display.properties`
+  (`~/.amiga-ports/<id>/` on desktop, the app's storage on Android).
+
+Desktop (`kit-display-desktop`, LWJGL):
+
+```java
+KitWindow w = KitWindow.tryOpen("My game", "mygame", Geometry.of(320, 256));  // null without OpenGL 2
+w.bind(GLFW_KEY_SPACE, Button.FIRE).onKey((key, scancode, pressed, mods) -> { /* game keys */ });
+w.run(game);   // Game: step(Pad) 50 times a second, frame() → Frame(int[] 0xRRGGBB, w, h)
+```
+
+F11 or Alt+Enter switch to full screen (a mode at a multiple of 50 Hz when the screen has one), F12
+changes the rendering. A game running on its own thread goes through `ThreadedGame`
+(`present` / `waitFrame`). For tests, `-Dkit.screenshot=<file.png>` saves picture
+`-Dkit.screenshot.after` (300) and closes.
+
+Android (`kit-display-android`):
+
+```java
+screen = new GameScreen(this, game, Geometry.of(320, 256), List.of(
+        TouchKey.action(Button.FIRE, "FIRE"),
+        TouchKey.top(Button.START, "PAUSE", TouchKey.Place.TOP_RIGHT)));
+setContentView(screen.view());
+// onPause/onResume → screen.onPause()/onResume(); dispatchKeyEvent → screen.onKey(e);
+// dispatchGenericMotionEvent → screen.onMotion(e); commands for the game thread → screen.queue(...)
+```
+
+Demos: `./gradlew :kit-display-desktop:demo` (moving test pattern) and the `demo-android` app.
+
 ## Integrating the kit into a port
 
 1. `config_adf.json` at the root of the port's repository, with the `sha256` of the expected disks
    and, only if the rights holders have released the data, `download.license` (`freeware` or
    `permission`) and `download.files`.
 2. Desktop: `includeBuild("../../amiga-port-kit")` in `settings.gradle(.kts)`, the
-   `fr.eloane.kit:kit-launcher-desktop:0.3.0` dependency, and `config_adf.json` copied into the
+   `fr.eloane.kit:kit-launcher-desktop:0.4.0` dependency, and `config_adf.json` copied into the
    resources: `tasks.named('processResources') { from('config_adf.json') }`. `main` calls
    `PortLauncher.launch(...)` before opening the game window.
-3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-launcher-android:0.3.0` dependency,
+3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:0.4.0` dependency,
    `config_adf.json` copied into the assets, `PortLauncherActivity` as the launcher activity (the
    game activity is no longer exported) and `PortDisks.get(this)` in the game. For the assets, in
    Groovy:
@@ -209,13 +261,16 @@ Direct download (`download.files`) is only offered if the app declares
        onVariants(selector().all()) { v -> v.sources.assets?.addGeneratedSourceDirectory(portConfigAsset, { it.outputDir }) }
    }
    ```
-4. Remove the port's code that the kit replaces (disk dialogs, import, download).
+4. Display: `KitWindow` on desktop and `GameScreen` on Android, with a `Game` shared by both in the
+   port's platform-free code.
+5. Remove the port's code that the kit replaces (disk dialogs, import, download, window, pace,
+   touch controls).
 
 ## Building
 
 ```
 ./gradlew build                     # Java modules and tests
-./gradlew :demo-android:lintDebug   # also checks kit-adf and kit-data for Android 8
+./gradlew :demo-android:lintDebug   # also checks kit-adf, kit-data and kit-display for Android 8
 ```
 
 The Android modules are only included if an SDK is known (`local.properties` or `ANDROID_HOME`).
