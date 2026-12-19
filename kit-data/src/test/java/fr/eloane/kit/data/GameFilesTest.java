@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import fr.eloane.kit.adf.IsoFixtures;
 import fr.eloane.kit.adf.LhaFixtures;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -178,5 +179,59 @@ class GameFilesTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    private static final PortConfig CD = PortConfig.parse("""
+            { "game": "Demo CD", "id": "demo-cd",
+              "data": { "format": "files",
+                        "files": { "required": ["I/LEVELS.DAT", "I/GAME"], "extract": ["I/"] } } }""");
+
+    private static byte[] cd(boolean raw) {
+        java.util.Map<String, byte[]> m = new java.util.LinkedHashMap<>();
+        m.put("README", bytes("doc"));
+        m.put("I/LEVELS.DAT", bytes("niveaux"));
+        m.put("I/GAME", bytes("exe"));
+        return IsoFixtures.image("DEMO_CD", m, raw);
+    }
+
+    @Test
+    void importCdImages(@TempDir Path tmp) throws IOException {
+        for (String name : List.of("cd.iso", "cd.bin")) {
+            Path img = Files.write(tmp.resolve(name), cd(name.endsWith(".bin")));
+            DataDirs dirs = DataDirs.of(tmp.resolve("stock-" + name));
+            DiskImporter.Result r = new DiskImporter(dirs.storage(), CD).importFiles(List.of(img), Progress.NONE);
+            assertEquals(List.of(), r.problems());
+            assertArrayEquals(bytes("niveaux"), Files.readAllBytes(dirs.storage().resolve("I/LEVELS.DAT")));
+            assertFalse(Files.exists(dirs.storage().resolve("README")), "seuls les chemins de data.files.extract");
+            assertTrue(new DiskScanner(CD, dirs).scan(Progress.NONE).complete());
+        }
+    }
+
+    @Test
+    void importBinCueZipAsStream(@TempDir Path tmp) throws IOException {
+        ByteArrayOutputStream zip = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(zip)) {
+            z.putNextEntry(new ZipEntry("Demo (Europe).bin"));
+            z.write(cd(true));
+            z.putNextEntry(new ZipEntry("Demo (Europe).cue"));
+            z.write(bytes("FILE \"Demo (Europe).bin\" BINARY"));
+        }
+        DataDirs dirs = dirs(tmp);
+        DiskImporter.Result r = new DiskImporter(dirs.storage(), CD)
+                .importStream("Demo.zip", new ByteArrayInputStream(zip.toByteArray()));
+        assertEquals(List.of(), r.problems());
+        assertArrayEquals(bytes("exe"), Files.readAllBytes(dirs.storage().resolve("I/GAME")));
+        try (java.util.stream.Stream<Path> s = Files.list(dirs.storage())) {
+            assertTrue(s.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")), "fichier temporaire effacé");
+        }
+    }
+
+    @Test
+    void cdImageDroppedInStorageIsExtractedAtScan(@TempDir Path tmp) throws IOException {
+        DataDirs dirs = dirs(tmp);
+        Files.createDirectories(dirs.storage());
+        Files.write(dirs.storage().resolve("Demo.bin"), cd(true));
+        assertTrue(new DiskScanner(CD, dirs).scan(Progress.NONE).complete());
+        assertTrue(GameFiles.extracted(dirs.storage()).contains("Demo.bin"));
     }
 }

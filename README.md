@@ -10,6 +10,9 @@ every port used to rewrite on its own, written once.
   `.adz` and `.zip` archives.
 - **LHA archives** (`-lh0-`, `-lh5-`, CRC checked) for games published as a hard-disk
   installation, as on Aminet (`"files"` format).
+- **CD-ROM images** (ISO 9660, Rock Ridge names): `.iso`, or the raw `.bin` track of a bin/cue
+  pair (2352-byte MODE1 or MODE2 sectors), alone or in a `.zip`, for Amiga CD and CD32 games
+  (`"files"` format).
 - **Identification** of a game's data from its `config_adf.json` (sha256, volume name, boot block,
   files present), import of the user's files.
 - **Direct download**, only when the player asks for it and only when the rights holders allow it
@@ -108,6 +111,10 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
   the next search; an archive already extracted is not downloaded again. The game reads its files
   with `DiskSet.read("Level01.Map")` or directly in `DiskSet.root()`. The LHA decoder (`-lh0-`,
   `-lh5-`, level 0 headers) is `fr.eloane.kit.adf.LhaArchive`.
+  A CD game uses the same format: the player imports the CD image (`.iso`, or the `.bin` of a
+  bin/cue pair, alone or zipped as in the usual dumps), whose files are extracted like an
+  archive's, with their CD paths (`"required": ["DATA/LEVELS.DAT"]`); or points to the folder of a
+  mounted CD. The reader is `fr.eloane.kit.adf.IsoImage`.
 - `download.url` is the page opened in the browser.
 - `download.license`: right to distribute the data — `freeware` (released by the rights holders),
   `permission` (written agreement), `commercial` or `unknown` (default).
@@ -313,5 +320,6 @@ The studio logo has a single source, `branding/logo.webp`, copied at build time 
 Android.
 
 The tests use no original disk: `AdfBuilder` and `LhaFixtures` (test fixtures of `kit-adf`) build
-synthetic OFS/FFS ADFs and LHA archives. To check the LHA decoder against a real archive:
-`./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<extracted folder>`.
+synthetic OFS/FFS ADFs and LHA archives, `IsoFixtures` synthetic CD images. To check the LHA decoder against a real archive:
+`./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<extracted folder>`; the CD reader
+against a real image: `-Dkit.iso=<image.bin> -Dkit.iso.data=<extracted folder>`.

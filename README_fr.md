@@ -10,6 +10,9 @@ que chaque portage refaisait de son côté, écrit une fois.
   jeux à chargeur maison, archives `.adz` et `.zip`.
 - **Archives LHA** (`-lh0-`, `-lh5-`, CRC vérifiés) pour les jeux publiés en installation sur
   disque dur, comme sur Aminet (format `"files"`).
+- **Images de CD-ROM** (ISO 9660, noms Rock Ridge) : `.iso`, ou piste brute `.bin` d'un couple
+  bin/cue (secteurs MODE1 ou MODE2 de 2352 octets), seule ou dans un `.zip`, pour les jeux Amiga
+  CD et CD32 (format `"files"`).
 - **Identification** des données d'un jeu d'après son `config_adf.json` (sha256, nom de volume,
   amorce, fichiers présents), import des fichiers de l'utilisateur.
 - **Téléchargement direct**, à la demande du joueur, seulement quand les ayants droit l'autorisent
@@ -111,6 +114,10 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
   retéléchargée. Le jeu lit ses fichiers avec `DiskSet.read("Level01.Map")` ou directement dans
   `DiskSet.root()`. Le décodeur LHA (`-lh0-`, `-lh5-`, en-têtes de niveau 0) est
   `fr.eloane.kit.adf.LhaArchive`.
+  Un jeu sur CD utilise le même format : le joueur importe l'image du CD (`.iso`, ou le `.bin`
+  d'un couple bin/cue, seul ou zippé comme dans les copies courantes), dont les fichiers sont
+  extraits comme ceux d'une archive, avec leurs chemins sur le CD (`"required": ["DATA/LEVELS.DAT"]`) ;
+  ou désigne le dossier d'un CD monté. Le lecteur est `fr.eloane.kit.adf.IsoImage`.
 - `download.url` est la page ouverte dans le navigateur.
 - `download.license` : droit de diffuser les disquettes — `freeware` (libérées par les ayants
   droit), `permission` (accord écrit), `commercial` ou `unknown` (par défaut).
@@ -324,5 +331,6 @@ Le logo du studio a une source unique, `branding/logo.webp`, copiée au build ve
 Android.
 
 Les tests n'utilisent aucune disquette originale : `AdfBuilder` et `LhaFixtures` (test fixtures de
-`kit-adf`) fabriquent des ADF OFS/FFS et des archives LHA synthétiques. Pour vérifier le décodeur
-LHA sur une vraie archive : `./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>`.
+`kit-adf`) fabriquent des ADF OFS/FFS et des archives LHA synthétiques, `IsoFixtures` des images de CD. Pour vérifier le décodeur
+LHA sur une vraie archive : `./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>` ;
+le lecteur de CD sur une vraie image : `-Dkit.iso=<image.bin> -Dkit.iso.data=<dossier extrait>`.

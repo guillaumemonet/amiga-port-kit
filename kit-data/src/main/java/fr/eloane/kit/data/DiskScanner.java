@@ -163,8 +163,8 @@ public final class DiskScanner {
         for (int i = 0; i < archives.size(); i++) {
             Path a = archives.get(i);
             progress.update((double) i / archives.size(), a.getFileName().toString());
-            try (java.io.InputStream in = Files.newInputStream(a)) {
-                GameFiles.extract(a.getFileName().toString(), in, dirs.storage(), spec);
+            try {
+                GameFiles.extract(a, dirs.storage(), spec);
             } catch (IOException | RuntimeException e) {
                 problems.add(a.getFileName() + " : " + e.getMessage());
             }

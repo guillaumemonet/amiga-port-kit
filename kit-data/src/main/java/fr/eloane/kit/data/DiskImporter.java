@@ -138,12 +138,10 @@ public final class DiskImporter {
                         problems.add(p.getFileName() + " : les fichiers du jeu n'y sont pas");
                     }
                 } else if (GameFiles.isArchive(p)) {
-                    try (InputStream in = Files.newInputStream(p)) {
-                        GameFiles.extract(p.getFileName().toString(), in, storage, files);
-                    }
+                    GameFiles.extract(p, storage, files);
                     written.add(p);
                 } else {
-                    problems.add(p.getFileName() + " : ni archive (.lha, .zip) ni dossier");
+                    problems.add(p.getFileName() + " : ni archive (.lha, .zip), ni image de CD (.iso, .bin), ni dossier");
                 }
             } catch (IOException | RuntimeException e) {
                 problems.add(p.getFileName() + " : " + e.getMessage());

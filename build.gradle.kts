@@ -59,7 +59,8 @@ configure(listOf(project(":kit-adf"), project(":kit-data"), project(":kit-displa
         useJUnitPlatform()
         systemProperty("java.awt.headless", System.getProperty("java.awt.headless", "true"))
         // vraie archive LHA pour LhaArchiveTest : -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>
-        for (k in listOf("kit.lha", "kit.lha.data")) {
+        // vraie image de CD pour IsoImageTest : -Dkit.iso=<image.iso|.bin> -Dkit.iso.data=<dossier extrait>
+        for (k in listOf("kit.lha", "kit.lha.data", "kit.iso", "kit.iso.data")) {
             System.getProperty(k)?.let { systemProperty(k, it) }
         }
     }

@@ -1,5 +1,6 @@
 package fr.eloane.kit.data;
 
+import fr.eloane.kit.adf.IsoImage;
 import fr.eloane.kit.adf.LhaArchive;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -23,7 +24,9 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Données d'origine sous forme de dossier de fichiers (format {@code "files"} de
- * {@code config_adf.json}) : un jeu installé sur disque dur, publié en archives LHA ou ZIP.
+ * {@code config_adf.json}) : un jeu installé sur disque dur, publié en archives LHA ou ZIP, ou un
+ * jeu sur CD-ROM, en image ISO 9660 ({@code .iso}, ou {@code .bin} brut d'un couple bin/cue, seul
+ * ou dans un ZIP).
  *
  * <p>Les archives sont décompressées dans le dossier de stockage, en ne gardant que les chemins
  * de {@code data.files.extract}. Un dossier déjà installé ailleurs (choisi par l'utilisateur)
@@ -36,7 +39,7 @@ public final class GameFiles {
     /** Archives déjà décompressées, une par ligne, dans le dossier de stockage. */
     public static final String EXTRACTED = "archives-extraites.txt";
     /** Extensions des archives acceptées. */
-    public static final List<String> EXTENSIONS = List.of(".lha", ".lzh", ".zip");
+    public static final List<String> EXTENSIONS = List.of(".lha", ".lzh", ".zip", ".iso", ".bin");
 
     private GameFiles() {
     }
@@ -116,23 +119,25 @@ public final class GameFiles {
     }
 
     /**
-     * Décompresse une archive LHA ou ZIP dans {@code storage} et la note comme faite.
+     * Décompresse une archive LHA ou ZIP, ou une image de CD ISO 9660, dans {@code storage} et la
+     * note comme faite.
      *
-     * @param name nom de l'archive (son type vient de son contenu, le nom sert au suivi)
+     * @param name nom de l'archive (son type vient de son contenu, et de l'extension pour une image
+     *             {@code .iso} ; le nom sert au suivi)
      * @return nombre de fichiers écrits
      */
     public static int extract(String name, InputStream in, Path storage, PortConfig.FilesSpec spec) throws IOException {
         Files.createDirectories(storage);
         Path base = storage.toAbsolutePath().normalize();
         BufferedInputStream b = new BufferedInputStream(in, 1 << 16);
-        b.mark(8);
-        byte[] head = new byte[7];
+        b.mark(16);
+        byte[] head = new byte[12];
         int got = 0;
         for (int r; got < head.length && (r = b.read(head, got, head.length - got)) > 0; ) {
             got += r;
         }
         b.reset();
-        if (got < head.length) {
+        if (got < 7) {
             throw new IOException("archive trop courte");
         }
         int written = 0;
@@ -147,25 +152,88 @@ public final class GameFiles {
                     written++;
                 }
             }
-        } else if (head.length >= 4 && head[0] == 'P' && head[1] == 'K') {
+        } else if (head[0] == 'P' && head[1] == 'K') {
             ZipInputStream z = new ZipInputStream(b);
             for (ZipEntry e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
+                if (!e.isDirectory() && isImageName(e.getName())) {
+                    written += extractImage(z, base, spec);
+                    continue;
+                }
                 Path target = e.isDirectory() ? null : target(base, e.getName(), spec);
                 if (target != null) {
                     try (OutputStream out = output(target)) {
-                        byte[] buf = new byte[1 << 16];
-                        for (int r; (r = z.read(buf)) > 0; ) {
-                            out.write(buf, 0, r);
-                        }
+                        copy(z, out);
                     }
                     written++;
                 }
             }
+        } else if (IsoImage.isRawSector(head) || isImageName(name)) {
+            written = extractImage(b, base, spec);
         } else {
-            throw new IOException("ni archive LHA ni archive ZIP");
+            throw new IOException("ni archive LHA ou ZIP, ni image de CD");
         }
         append(base.resolve(EXTRACTED), name);
         return written;
+    }
+
+    /**
+     * Comme {@link #extract(String, InputStream, Path, PortConfig.FilesSpec)} pour un fichier : une
+     * image de CD y est lue sur place, sans copie temporaire.
+     */
+    public static int extract(Path archive, Path storage, PortConfig.FilesSpec spec) throws IOException {
+        String name = archive.getFileName().toString();
+        if (isImageName(name) && IsoImage.isIso(archive)) {
+            Files.createDirectories(storage);
+            Path base = storage.toAbsolutePath().normalize();
+            int written = extractImage(archive, base, spec);
+            append(base.resolve(EXTRACTED), name);
+            return written;
+        }
+        try (InputStream in = Files.newInputStream(archive)) {
+            return extract(name, in, storage, spec);
+        }
+    }
+
+    /** Vrai pour un nom d'image de CD ({@code .iso}, {@code .bin}). */
+    static boolean isImageName(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.endsWith(".iso") || n.endsWith(".bin");
+    }
+
+    /** Image de CD lue d'un flux : copiée dans un fichier temporaire du stockage, puis lue. */
+    private static int extractImage(InputStream in, Path base, PortConfig.FilesSpec spec) throws IOException {
+        Path tmp = Files.createTempFile(base, "cd-", ".tmp");
+        try {
+            try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(tmp), 1 << 16)) {
+                copy(in, out);
+            }
+            return extractImage(tmp, base, spec);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    private static int extractImage(Path image, Path base, PortConfig.FilesSpec spec) throws IOException {
+        int written = 0;
+        try (IsoImage iso = IsoImage.open(image)) {
+            for (IsoImage.Entry e : iso.entries()) {
+                Path target = e.directory() ? null : target(base, e.path(), spec);
+                if (target != null) {
+                    try (OutputStream out = output(target)) {
+                        iso.extract(e, out);
+                    }
+                    written++;
+                }
+            }
+        }
+        return written;
+    }
+
+    private static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[1 << 16];
+        for (int r; (r = in.read(buf)) > 0; ) {
+            out.write(buf, 0, r);
+        }
     }
 
     /** Fichier de destination, ou null s'il n'est pas à extraire ; refuse de sortir du dossier. */
