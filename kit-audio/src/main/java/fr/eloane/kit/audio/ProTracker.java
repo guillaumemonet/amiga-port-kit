@@ -5,8 +5,10 @@ import java.io.IOException;
 /**
  * Lecteur de modules ProTracker 2.x (4 voies), qui joue sur une {@link Paula} du kit.
  *
- * <p>La routine suit le lecteur PT2.3 d'origine (intMusic / playVoice / checkEffects /
- * checkMoreEffects), défauts connus compris : décalage d'échantillon cumulé (9xx), trémolo en dent
+ * <p>Adapté de {@code pt2_replayer.c} de
+ * <a href="https://github.com/8bitbubsy/pt2-clone">pt2-clone</a> (Olav Sørensen, licence BSD à 3
+ * clauses, voir {@code THIRD-PARTY.md}), qui reproduit le lecteur de ProTracker 2.3, défauts connus
+ * compris : décalage d'échantillon cumulé (9xx), trémolo en dent
  * de scie qui lit la position du vibrato, glissés fins rejoués pendant un retard de motif,
  * changement d'instrument en fin de boucle, recherche de période de l'arpège. Tempo CIA (Fxx de 32
  * à 255) et vitesse (Fxx sous 32) ; F00 n'arrête pas le morceau, qui boucle. E0x allume ou éteint
@@ -19,9 +21,9 @@ import java.io.IOException;
  * <p>Fils : les méthodes viennent du fil du jeu ; le lecteur avance sur le fil audio, pendant le rendu
  * de la puce, à l'échantillon près.
  */
-public final class ProTracker implements Paula.Ticker {
+public final class ProTracker extends Replayer {
 
-    private static final int[] VIBRATO_TABLE = {
+    static final int[] VIBRATO_TABLE = {
         0, 24, 49, 74, 97, 120, 141, 161, 180, 197, 212, 224, 235, 244, 250, 253,
         255, 253, 250, 244, 235, 224, 212, 197, 180, 161, 141, 120, 97, 74, 49, 24
     };
@@ -57,16 +59,16 @@ public final class ProTracker implements Paula.Ticker {
         }
     }
 
+    /** Période de PT2.3 : {@code finetune} 0 à 15, {@code note} 0 (do-1) à 35 (si-3). */
+    static int ptPeriod(int finetune, int note) {
+        return PERIODS[(finetune & 15) * 37 + note];
+    }
+
     // ------------------------------------------------------------------ état
 
     private final Module mod;
     private final byte[] smp;
-    private final Paula paula;
     private final Chan[] ch = new Chan[4];
-    /** voies prêtées au jeu : la musique n'y écrit plus */
-    private final boolean[] lent = new boolean[4];
-    /** voies prêtées jusqu'à la fin du son du jeu */
-    private final boolean[] lentUntilSilent = new boolean[4];
 
     // position dans le morceau (noms de PT)
     private int speed, bpm, counter;
@@ -77,18 +79,13 @@ public final class ProTracker implements Paula.Ticker {
 
     // détection de boucle du morceau
     private final boolean[] visited = new boolean[128 * 64];
-    private int loopCount;
 
-    private boolean started;
-    private boolean ledFilter = true;
     private boolean vblank;
-    private float volume = 1f;
-    private double fadeTotal, fadeLeft; // en secondes ; fadeTotal 0 : pas de fondu
 
     public ProTracker(Module module, Paula paula) {
+        super(paula);
         this.mod = module;
         this.smp = module.sampleData();
-        this.paula = paula;
         reset();
     }
 
@@ -99,14 +96,6 @@ public final class ProTracker implements Paula.Ticker {
 
     public Module module() {
         return mod;
-    }
-
-    /** E0x du module : allume ou éteint le filtre de la puce (vrai par défaut). */
-    public ProTracker ledFilter(boolean follow) {
-        synchronized (paula) {
-            ledFilter = follow;
-            return this;
-        }
     }
 
     /**
@@ -123,173 +112,17 @@ public final class ProTracker implements Paula.Ticker {
         }
     }
 
-    /** Joue le morceau depuis le début (le reprend s'il jouait déjà). */
-    public void start() {
-        synchronized (paula) {
-            paula.remove(this);
-            reset();
-            fadeTotal = 0;
-            started = true;
-            for (int c = 0; c < 4; c++) {
-                if (!lent[c]) {
-                    paula.channel(c).stop();
-                    paula.channel(c).gain(volume);
-                }
-            }
-            paula.add(this);
-        }
-    }
-
-    /** Arrête la musique et coupe ses voies (pas celles prêtées au jeu). */
-    public void stop() {
-        synchronized (paula) {
-            paula.remove(this);
-            halt();
-        }
-    }
-
-    private void halt() {
-        started = false;
-        fadeTotal = 0;
-        for (int c = 0; c < 4; c++) {
-            if (!lent[c]) {
-                paula.channel(c).stop();
-            }
-            lent[c] = false;
-            lentUntilSilent[c] = false;
-        }
-    }
-
-    /** La musique joue (et n'a pas fini son fondu). */
-    public boolean playing() {
-        synchronized (paula) {
-            return started;
-        }
-    }
-
-    /** Volume de la musique, 0 à 1 (lissé). */
-    public void volume(float v) {
-        synchronized (paula) {
-            volume = Float.isNaN(v) ? 0f : Math.max(0f, Math.min(1f, v));
-        }
-    }
-
-    /** Fondu jusqu'au silence en {@code millis} ms, puis arrêt. */
-    public void fadeOut(int millis) {
-        synchronized (paula) {
-            if (!started) {
-                return;
-            }
-            if (millis <= 0) {
-                stop();
-                return;
-            }
-            fadeTotal = millis / 1000.0;
-            fadeLeft = fadeTotal;
-        }
-    }
-
-    /** Nombre de fois où le morceau est revenu sur une ligne déjà jouée (fin d'un passage). */
-    public int loops() {
-        synchronized (paula) {
-            return loopCount;
-        }
-    }
-
-    /** Prête la voie au jeu : la musique n'y écrit plus jusqu'à {@link #giveBack}. */
-    public void lend(int c) {
-        synchronized (paula) {
-            lent[c] = true;
-            lentUntilSilent[c] = false;
-        }
-    }
-
-    /** Rend la voie à la musique, qui y reprend à sa note suivante. */
-    public void giveBack(int c) {
-        synchronized (paula) {
-            if (lent[c]) {
-                lent[c] = false;
-                lentUntilSilent[c] = false;
-                paula.channel(c).gain(gain());
-            }
-        }
-    }
-
-    /** La voie est prêtée au jeu. */
-    public boolean lent(int c) {
-        synchronized (paula) {
-            return lent[c];
-        }
-    }
-
-    /**
-     * Un bruitage du jeu sur la voie {@code c}, une fois : la voie est prêtée par la musique le temps
-     * du son, puis rendue d'elle-même. Sans musique en cours, le son est joué tout de même.
-     */
-    public void effect(int c, byte[] data, int offset, int length, int period, int volume) {
-        synchronized (paula) {
-            if (started) {
-                lent[c] = true;
-                lentUntilSilent[c] = true;
-            }
-            paula.channel(c).gain(1f).play(data, offset, length, period, volume);
-        }
-    }
-
-    // ------------------------------------------------------------------ pas (fil audio)
-
     @Override
-    public double tick() {
-        for (int c = 0; c < 4; c++) {
-            if (lentUntilSilent[c] && !paula.channel(c).playing()) {
-                lent[c] = false;
-                lentUntilSilent[c] = false;
-            }
-        }
-        double length = 2.5 / bpm;
-        step();
-        if (fadeTotal > 0) {
-            fadeLeft -= length;
-            if (fadeLeft <= 0) {
-                halt();
-                return 0;
-            }
-        }
-        float g = gain();
-        for (int c = 0; c < 4; c++) {
-            if (!lent[c]) {
-                paula.channel(c).gain(g);
-            }
-        }
+    double tickLength() {
         return 2.5 / bpm;
     }
 
-    private float gain() {
-        return fadeTotal > 0 ? (float) (volume * Math.max(0, fadeLeft) / fadeTotal) : volume;
-    }
-
-    private void period(int c, int p) {
-        if (!lent[c]) {
-            paula.channel(c).period(p);
-        }
-    }
-
-    private void volume(int c, int v) {
-        if (!lent[c]) {
-            paula.channel(c).volume(v);
-        }
-    }
-
     private void trigger(int c, int start, int lengthWords) {
-        if (!lent[c]) {
-            paula.channel(c).trigger(smp, start, lengthWords * 2);
-        }
+        trigger(c, smp, start, lengthWords * 2);
     }
 
     private void loop(int c, int start, int lengthWords) {
-        if (!lent[c]) {
-            paula.channel(c).loop(smp, start, lengthWords * 2);
-        }
+        loop(c, smp, start, lengthWords * 2);
     }
 
     // ------------------------------------------------------------------ lecteur (sémantique PT2.3)
@@ -309,7 +142,8 @@ public final class ProTracker implements Paula.Ticker {
         int pattPos, loopCount;
     }
 
-    private void reset() {
+    @Override
+    void reset() {
         for (int i = 0; i < 4; i++) {
             ch[i] = new Chan();
         }
@@ -324,10 +158,10 @@ public final class ProTracker implements Paula.Ticker {
         pattDelTime = 0;
         pattDelTime2 = 0;
         java.util.Arrays.fill(visited, false);
-        loopCount = 0;
     }
 
-    private void step() {
+    @Override
+    void step() {
         counter++;
         if (counter >= speed) {
             counter = 0;
@@ -719,11 +553,7 @@ public final class ProTracker implements Paula.Ticker {
         Chan n = ch[c];
         int p = n.cmd & 0x0F;
         switch ((n.cmd >> 4) & 0x0F) {
-            case 0x0 -> {
-                if (ledFilter) {
-                    paula.filter((p & 1) == 0); // E00 : filtre allumé, E01 : éteint
-                }
-            }
+            case 0x0 -> filter((p & 1) == 0); // E00 : filtre allumé, E01 : éteint
             case 0x1 -> {
                 if (counter == 0) {
                     portaUp(c, 0x0F);

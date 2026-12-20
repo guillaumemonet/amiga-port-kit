@@ -36,7 +36,7 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
 | `kit-display-android` | game screen: OpenGL ES, renderings, touch pad, gamepads | Android 8+ (API 26) |
-| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker replayer, output in step with the game | Java 17, Android 8+ |
+| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker and OctaMED replayers, packed module formats, output in step with the game | Java 17, Android 8+ |
 | `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
 | `kit-audio-android` | Android sound output: AudioTrack (native rate, low latency) | Android 8+ (API 26) |
 | `demo-android` | demo application | Android |
@@ -303,11 +303,23 @@ every second: target, queue, device latency, underruns, correction, rendering ti
   their end (the original's audio interrupt). Period (PAL clock / period), volume 0-64, per-channel
   gain (smoothed), channels 0+3 left and 1+2 right with a configurable `crossfeed`, nearest or
   linear reading, A500 "LED" filter. `Ticker`s (a module replayer, a game's sound routine) run during
-  the rendering, to the sample.
+  the rendering, to the sample. `channel(c).pan(-1..1)` places a channel anywhere (since 0.9.0).
 - `ProTracker`: PT2.3 replayer (every effect and its quirks, CIA tempo, E0x drives the LED filter)
-  on a `Paula`, `Module` reading the MOD files. `volume`, `fadeOut`, `loops`. The channels are shared
-  with the game's sound effects as on the Amiga: `effect(channel, ...)` borrows a channel for one
-  sound, the music takes it back at its next note.
+  on a `Paula`, `Module` reading the MOD files. `vblank(true)`: PT 1.x replayer called once per
+  frame (every Fxx is a speed).
+- `OctaMed` (since 0.9.0): MED/OctaMED replayer (MMD0 to MMD3, 8-bit samples, first four tracks),
+  written from the public MMD format and the behaviour noted on the original replayer: PAL CIA
+  timer, arpeggio order, vibrato and tremolo depths, hold/decay, hex or decimal volumes.
+- Both replayers share `Replayer`: `start`, `stop`, `volume`, `fadeOut`, `loops`, `ledFilter`. The
+  channels are shared with the game's sound effects as on the Amiga: `effect(channel, ...)` borrows a
+  channel for one sound, the music takes it back at its next note.
+- `fr.eloane.kit.audio.formats` (since 0.9.0): packed modules turned into ProTracker modules
+  (`toMod`) or straight into a `Module`: `P60` (The Player 6.0), `P61` (The Player 6.1A),
+  `NoisePacker`, `TrackerPacker3`. Checked byte for byte against the ports' former
+  converters on real files.
+- `PaulaRegisters` (since 0.9.0): the Amiga's audio registers (AUDxLC/LEN/PER/VOL, DMACON) in front of
+  a `Paula`, for ports that emulate the 68000; the samples are read in the game's chip memory, each
+  block start raises the channel's interrupt (`interrupts()`).
 - Pause: `Game.paused(boolean)` (kit-display) is called when the window is minimised, the Android
   application goes to the background or the Options screen opens; the game calls `speaker.pause`.
   `Game.pace` gives the speaker the rough pace of the steps (`speaker.pace`); the real one is measured.

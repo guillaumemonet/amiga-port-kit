@@ -37,7 +37,7 @@ jamais monétisés.
 | `kit-display-desktop` | fenêtre du jeu : OpenGL, plein écran, rendus, clavier, manettes | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | activité de démarrage et « Options » Android | Android 8+ (API 26) |
 | `kit-display-android` | écran de jeu : OpenGL ES, rendus, pad tactile, manettes | Android 8+ (API 26) |
-| `kit-audio` | son : mélangeur, puce Paula (4 voies, filtre LED), lecteur ProTracker, sortie calée sur le jeu | Java 17, Android 8+ |
+| `kit-audio` | son : mélangeur, puce Paula (4 voies, filtre LED), lecteurs ProTracker et OctaMED, formats de modules compactés, sortie calée sur le jeu | Java 17, Android 8+ |
 | `kit-audio-desktop` | sortie son desktop : OpenAL, Java Sound en secours | Java 17 (LWJGL 3) |
 | `kit-audio-android` | sortie son Android : AudioTrack (fréquence native, faible latence) | Android 8+ (API 26) |
 | `demo-android` | application de démonstration | Android |
@@ -316,11 +316,25 @@ calcul d'un pas.
   arrivés à leur fin (l'interruption audio de l'original). Période (horloge PAL / période), volume
   0-64, gain par voie (lissé), voies 0+3 à gauche et 1+2 à droite avec un `crossfeed` réglable,
   lecture bloquée ou linéaire, filtre « LED » de l'A500. Des `Ticker`s (lecteur de module, routine
-  de sons d'un jeu) tournent pendant le rendu, à l'échantillon près.
+  de sons d'un jeu) tournent pendant le rendu, à l'échantillon près. `channel(c).pan(-1..1)` place
+  une voie où l'on veut (depuis 0.9.0).
 - `ProTracker` : lecteur PT2.3 (tous les effets et leurs défauts, tempo CIA, E0x commande le filtre
-  LED) sur une `Paula`, `Module` pour lire les fichiers MOD. `volume`, `fadeOut`, `loops`. Les
-  voies sont partagées avec les bruitages du jeu comme sur l'Amiga : `effect(voie, ...)` prête une
-  voie le temps d'un son, la musique la reprend à sa note suivante.
+  LED) sur une `Paula`, `Module` pour lire les fichiers MOD. `vblank(true)` : lecteur PT 1.x appelé
+  à chaque image (tout Fxx est une vitesse).
+- `OctaMed` (depuis 0.9.0) : lecteur MED/OctaMED (MMD0 à MMD3, échantillons 8 bits, quatre
+  premières pistes), écrit d'après le format MMD public et le comportement relevé sur le lecteur
+  d'origine, sans reprise de son code : minuterie CIA PAL, ordre de l'arpège, profondeurs du vibrato et du trémolo,
+  maintien et extinction, volumes en hexadécimal ou en décimal.
+- Les deux lecteurs partagent `Replayer` : `start`, `stop`, `volume`, `fadeOut`, `loops`,
+  `ledFilter`. Les voies sont partagées avec les bruitages du jeu comme sur l'Amiga :
+  `effect(voie, ...)` prête une voie le temps d'un son, la musique la reprend à sa note suivante.
+- `fr.eloane.kit.audio.formats` (depuis 0.9.0) : modules compactés changés en modules ProTracker
+  (`toMod`) ou directement en `Module` : `P60` (The Player 6.0), `P61` (The Player 6.1A),
+  `NoisePacker`, `TrackerPacker3`. Vérifiés à l'octet près contre les anciens
+  convertisseurs des portages sur de vrais fichiers.
+- `PaulaRegisters` (depuis 0.9.0) : les registres audio de l'Amiga (AUDxLC/LEN/PER/VOL, DMACON)
+  devant une `Paula`, pour les portages qui émulent le 68000 ; les échantillons sont lus dans la
+  mémoire chip du jeu, chaque départ de bloc lève l'interruption de la voie (`interrupts()`).
 - Pause : `Game.paused(boolean)` (kit-display) est appelé quand la fenêtre est réduite,
   l'application Android passe en arrière-plan ou l'écran Options s'ouvre ; le jeu appelle
   `speaker.pause`. `Game.pace` donne au `Speaker` l'ordre de grandeur du rythme des pas
