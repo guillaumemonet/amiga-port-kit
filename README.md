@@ -29,6 +29,7 @@ No game data is provided: players bring their own files. The ports are never mon
 
 | Module | Role | Platform |
 |---|---|---|
+| `kit-amiga` | depackers (RNC, PowerPacker, Imploder, Crunch-Mania, ByteKiller, StoneCracker, =SB=, TPWM, LZH) and hunk executables | Java 17, Android 8+ |
 | `kit-adf` | disk image and LHA archive reading | Java 17, Android 8+ |
 | `kit-data` | `config_adf.json`, search, identification, import, download, in-memory disk volume | Java 17, Android 8+ |
 | `kit-display` | settings, 50 Hz pace, shaders, logical pad, touch pad layout | Java 17, Android 8+ |
@@ -342,6 +343,22 @@ speaker.close();
 
 `./gradlew :kit-audio-desktop:listen -Pmod=<file.mod>` plays a module through the kit's output.
 
+## Depackers (`kit-amiga`)
+
+The games' packing formats, in pure Java, checked byte for byte against the ports' former
+decoders on their real disks. Full reference (formats, signatures, games, calls, pitfalls, tests),
+in French: [docs/depack.md](docs/depack.md).
+
+```java
+byte[] data = Depack.unpack(file);              // RNC, PP20, Imploder, CrM!/CrM2, =SB=, S404, TPWM; else unchanged
+byte[] block = ByteKiller.unpack(packed);       // formats without a signature: direct call
+HunkFile exe = HunkFile.read(bytes);            // hunk executable, relocated image with exe.image(bases)
+```
+
+- A single exception, `DepackException` (unchecked), for any truncated or damaged file.
+- =SB= is LHA `-lh6-`: a single `Lzh` decoder, also used by `LhaArchive`.
+- `PackFixtures` (test fixtures) builds synthetic packed data for the ports' tests.
+
 ## Pictures without AWT (`fr.eloane.kit.display.image`, since 0.8.0)
 
 For games written with Java2D that should also run on Android, `kit-display` has a small
@@ -412,3 +429,5 @@ The tests use no original disk: `AdfBuilder` and `LhaFixtures` (test fixtures of
 synthetic OFS/FFS ADFs and LHA archives, `IsoFixtures` synthetic CD images. To check the LHA decoder against a real archive:
 `./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<extracted folder>`; the CD reader
 against a real image: `-Dkit.iso=<image.bin> -Dkit.iso.data=<extracted folder>`.
+To compare the depackers with the former decoders on the local corpus (never committed):
+`./gradlew :kit-amiga:test :kit-adf:test -Dkit.depack.corpus=<folder>` (see [docs/depack.md](docs/depack.md)).

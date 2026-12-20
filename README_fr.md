@@ -30,6 +30,7 @@ jamais monétisés.
 
 | Module | Rôle | Plateforme |
 |---|---|---|
+| `kit-amiga` | dépackers (RNC, PowerPacker, Imploder, Crunch-Mania, ByteKiller, StoneCracker, =SB=, TPWM, LZH) et exécutables à hunks | Java 17, Android 8+ |
 | `kit-adf` | lecture des images de disquettes et des archives LHA | Java 17, Android 8+ |
 | `kit-data` | `config_adf.json`, recherche, identification, import, téléchargement, volume des disquettes en mémoire | Java 17, Android 8+ |
 | `kit-display` | réglages, rythme 50 Hz, shaders, manette logique, disposition du pad tactile | Java 17, Android 8+ |
@@ -358,6 +359,23 @@ speaker.close();
 
 `./gradlew :kit-audio-desktop:listen -Pmod=<fichier.mod>` joue un module par la sortie du kit.
 
+## Dépackers (`kit-amiga`)
+
+Les formats de compactage des jeux, en Java pur, vérifiés octet pour octet contre les anciens
+décodeurs des portages sur leurs vraies disquettes. Référence complète (formats, signatures, jeux,
+appels, pièges, tests) : [docs/depack.md](docs/depack.md).
+
+```java
+byte[] data = Depack.unpack(file);              // RNC, PP20, Imploder, CrM!/CrM2, =SB=, S404, TPWM ; sinon inchangé
+byte[] block = ByteKiller.unpack(packed);       // formats sans signature : appel direct
+HunkFile exe = HunkFile.read(bytes);            // exécutable à hunks, image relogée par exe.image(bases)
+```
+
+- Une seule exception, `DepackException` (non vérifiée), pour tout fichier tronqué ou abîmé.
+- =SB= est LHA `-lh6-` : un seul décodeur `Lzh`, aussi utilisé par `LhaArchive`.
+- `PackFixtures` (test fixtures) fabrique des données packées synthétiques pour les tests des
+  portages.
+
 ## Images sans AWT (`fr.eloane.kit.display.image`, depuis 0.8.0)
 
 Pour les jeux écrits avec Java2D qui doivent aussi tourner sur Android, `kit-display` propose un
@@ -429,3 +447,5 @@ Les tests n'utilisent aucune disquette originale : `AdfBuilder` et `LhaFixtures`
 `kit-adf`) fabriquent des ADF OFS/FFS et des archives LHA synthétiques, `IsoFixtures` des images de CD. Pour vérifier le décodeur
 LHA sur une vraie archive : `./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>` ;
 le lecteur de CD sur une vraie image : `-Dkit.iso=<image.bin> -Dkit.iso.data=<dossier extrait>`.
+Pour comparer les dépackers aux anciens décodeurs sur le corpus local (jamais versionné) :
+`./gradlew :kit-amiga:test :kit-adf:test -Dkit.depack.corpus=<dossier>` (voir [docs/depack.md](docs/depack.md)).

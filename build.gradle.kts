@@ -21,7 +21,7 @@ val studioLogo = layout.projectDirectory.file("branding/logo.webp")
 extra["studioLogo"] = studioLogo
 
 // Modules Java purs (les modules Android ont leur propre build).
-configure(listOf(project(":kit-adf"), project(":kit-data"), project(":kit-display"), project(":kit-launcher-desktop"),
+configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"), project(":kit-display"), project(":kit-launcher-desktop"),
         project(":kit-display-desktop"), project(":kit-audio"), project(":kit-audio-desktop"))) {
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")
@@ -59,7 +59,8 @@ configure(listOf(project(":kit-adf"), project(":kit-data"), project(":kit-displa
         systemProperty("java.awt.headless", System.getProperty("java.awt.headless", "true"))
         // vraie archive LHA pour LhaArchiveTest : -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>
         // vraie image de CD pour IsoImageTest : -Dkit.iso=<image.iso|.bin> -Dkit.iso.data=<dossier extrait>
-        for (k in listOf("kit.lha", "kit.lha.data", "kit.iso", "kit.iso.data")) {
+        // corpus de vrais fichiers packés (jamais versionné), voir docs/depack.md : -Dkit.depack.corpus=<dossier>
+        for (k in listOf("kit.lha", "kit.lha.data", "kit.iso", "kit.iso.data", "kit.depack.corpus")) {
             System.getProperty(k)?.let { systemProperty(k, it) }
         }
     }
