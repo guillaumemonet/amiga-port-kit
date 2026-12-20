@@ -310,6 +310,26 @@ speaker.close();
 
 `./gradlew :kit-audio-desktop:listen -Pmod=<file.mod>` plays a module through the kit's output.
 
+## Pictures without AWT (`fr.eloane.kit.display.image`, since 0.8.0)
+
+For games written with Java2D that should also run on Android, `kit-display` has a small
+replacement that only needs `java.base`:
+
+- `Picture`: an ARGB picture (or indexed, with its palette and transparent entry), opaque like
+  `TYPE_INT_RGB` or with alpha; `pixels()` gives the array, `getRGB`, `setRGB`, `getSubimage`.
+- `Painter`: the part of `Graphics2D` the ports use: colour and global alpha, `fillRect`,
+  `drawRect`, `drawImage` (copy, stretched, or part of a picture), clipping, translation, and
+  `drawString` with a small built-in 3×5 font (debug texts).
+- `Png`: reads every PNG (all colour types and depths, palette and `tRNS`, interlaced) and writes
+  RGB, RGBA, indexed or grey PNGs.
+
+```java
+Picture screen = new Picture(320, 256, true);
+Painter g = screen.createGraphics();
+g.drawImage(Png.read(path), 0, 0);
+Png.write(screen, Path.of("shot.png"));
+```
+
 ## Integrating the kit into a port
 
 1. `config_adf.json` at the root of the port's repository, with the `sha256` of the expected disks
