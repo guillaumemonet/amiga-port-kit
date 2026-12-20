@@ -111,6 +111,28 @@ class PortEditionsTest {
     }
 
     @Test
+    void importFilesFromDisk(@TempDir Path tmp) throws IOException {
+        PortEditions e = editions();
+        DataDirs dirs = DataDirs.of(tmp.resolve("stock"));
+        // un CD monté (ou copié) : un dossier, pris par l'édition CD32 sans copie
+        Path mounted = Files.createDirectories(tmp.resolve("cd"));
+        Files.write(mounted.resolve("game"), bytes("exe"));
+        Files.write(mounted.resolve("cd32.tm"), bytes("tm"));
+        Path adf = Files.write(tmp.resolve("Demo.adf"), adf());
+        Path cue = Files.write(tmp.resolve("Demo.cue"), bytes("FILE \"Demo.bin\" BINARY"));
+        DiskImporter.Result r = e.importFiles(dirs.storage(), List.of(mounted, adf, cue), Progress.NONE);
+        assertEquals(List.of(), r.problems());
+        assertEquals(2, r.written().size(), "le dossier et la disquette ; le .cue est ignoré");
+        assertEquals("Floppy disks", e.scan(dirs, Progress.NONE).edition().edition());
+
+        DataDirs only = DataDirs.of(tmp.resolve("stock2"));
+        e.importFiles(only.storage(), List.of(mounted), Progress.NONE);
+        PortEditions.Found f = e.scan(only, Progress.NONE);
+        assertEquals("CD32", f.edition().edition());
+        assertEquals(mounted.toRealPath(), f.result().disks().root().orElseThrow().toRealPath());
+    }
+
+    @Test
     void unknownFile(@TempDir Path tmp) throws IOException {
         DiskImporter.Result r = editions().importStream(tmp, "notes.txt", () -> new ByteArrayInputStream(new byte[1]));
         assertTrue(r.written().isEmpty());

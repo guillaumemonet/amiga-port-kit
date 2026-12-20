@@ -133,9 +133,10 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
   ```
   The launcher looks for each edition in turn and keeps the first one found; the import accepts
   the files of any of them (floppies first, then archives and CD images; a `.cue` is skipped, the
-  data is in the `.bin`), and the "not found" screen lists the other accepted editions. The game
-  learns which one was found with `PortDisks.edition(context)` on Android, or
-  `PortEditions.scan(...).edition()` (`fr.eloane.kit.data.PortEditions`).
+  data is in the `.bin`; on desktop, a folder such as a mounted CD goes to the `"files"`
+  editions), and the "not found" screen lists the other accepted editions. The game learns which
+  one was found with `PortDisks.edition(context)` on Android, `PortLauncher.launchEdition(...)`
+  on desktop, or `PortEditions.scan(...).edition()` (`fr.eloane.kit.data.PortEditions`).
 - `download.url` is the page opened in the browser.
 - `download.license`: right to distribute the data — `freeware` (released by the rights holders),
   `permission` (written agreement), `commercial` or `unknown` (default).

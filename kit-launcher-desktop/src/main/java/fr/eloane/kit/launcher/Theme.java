@@ -70,6 +70,10 @@ final class Theme {
             Map.entry("missing.intro", "%s a besoin des disquettes originales du jeu (fichiers ADF). "
                     + "Elles ne sont pas fournies avec le portage."),
             Map.entry("missing.list", "Manquant : %s"),
+            Map.entry("other.edition", "Accepté aussi : %s (%s)"),
+            Map.entry("edition.disks", "images de disquettes .adf, .adz ou .zip"),
+            Map.entry("edition.files", "image de CD .iso ou .bin avec son .cue, archive .lha ou .zip, ou dossier du jeu"),
+            Map.entry("editions.chooser", "Données du jeu (ADF, ADZ, ZIP, LHA, ISO, BIN) ou dossier du jeu"),
             Map.entry("missing.none", "Aucune disquette du jeu n'a été trouvée."),
             Map.entry("drop", "Glissez ici vos fichiers .adf, .adz ou .zip"),
             Map.entry("import", "Importer des fichiers…"),
@@ -110,6 +114,10 @@ final class Theme {
             Map.entry("missing.intro", "%s needs the original game disks (ADF files). "
                     + "They are not included with this port."),
             Map.entry("missing.list", "Missing: %s"),
+            Map.entry("other.edition", "Also accepted: %s (%s)"),
+            Map.entry("edition.disks", "floppy disk images .adf, .adz or .zip"),
+            Map.entry("edition.files", "CD image .iso or .bin with its .cue, archive .lha or .zip, or the game's folder"),
+            Map.entry("editions.chooser", "Game data (ADF, ADZ, ZIP, LHA, ISO, BIN) or game folder"),
             Map.entry("missing.none", "No disk of the game was found."),
             Map.entry("drop", "Drop your .adf, .adz or .zip files here"),
             Map.entry("import", "Import files…"),

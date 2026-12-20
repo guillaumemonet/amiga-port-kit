@@ -3,9 +3,9 @@ package fr.eloane.kit.launcher;
 import fr.eloane.kit.data.DataDirs;
 import fr.eloane.kit.data.DiskDownloader;
 import fr.eloane.kit.data.DiskImporter;
-import fr.eloane.kit.data.DiskScanner;
 import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.data.PortConfig;
+import fr.eloane.kit.data.PortEditions;
 import fr.eloane.kit.data.Progress;
 import fr.eloane.kit.data.ScanResult;
 import fr.eloane.kit.display.DisplaySettings;
@@ -40,6 +40,10 @@ import javax.swing.filechooser.FileNameExtensionFilter;
  *     new Game(disks).run();
  * }
  * }</pre>
+ *
+ * <p>Un jeu publié en plusieurs éditions (disquettes, CD32…) les nomme dans {@code config_adf.json}
+ * ({@code "editions"}, voir {@link PortEditions}) : la première trouvée est retenue, l'import
+ * accepte les fichiers de chacune, et {@link #launchEdition} dit laquelle a été trouvée.
  *
  * <p>À appeler depuis le thread principal, avant d'ouvrir la fenêtre du jeu : l'appel bloque
  * jusqu'à ce que les disquettes soient prêtes. Si l'utilisateur quitte, le programme s'arrête
@@ -76,45 +80,78 @@ public final class PortLauncher {
     private PortLauncher() {
     }
 
-    /** Lit {@code config_adf.json} (ressource du classpath ou fichier du dossier courant) et démarre. */
+    /**
+     * Lit {@code config_adf.json} (ressource du classpath ou fichier du dossier courant) et les
+     * éditions qu'il nomme, puis démarre.
+     */
     public static DiskSet launch() {
-        PortConfig config;
+        PortEditions editions;
         try {
-            config = PortConfig.locate(Thread.currentThread().getContextClassLoader());
+            editions = PortEditions.locate(Thread.currentThread().getContextClassLoader());
         } catch (IOException | IllegalArgumentException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
-        return launch(config, Options.defaults());
+        return launch(editions, Options.defaults());
     }
 
-    /** Démarre avec une configuration et des réglages donnés. */
+    /**
+     * Démarre avec une configuration et des réglages donnés. Les éditions que la configuration
+     * nomme ({@code "editions"}) sont lues à côté, comme ressources du classpath ou fichiers du
+     * dossier courant.
+     */
     public static DiskSet launch(PortConfig config, Options options) {
         Objects.requireNonNull(config, "config");
+        PortEditions editions;
+        try {
+            editions = config.editions().isEmpty() ? PortEditions.of(config)
+                    : PortEditions.load(config, PortEditions.resources(Thread.currentThread().getContextClassLoader()));
+        } catch (IOException | IllegalArgumentException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+        return launch(editions, options);
+    }
+
+    /** Démarre avec des éditions données ; renvoie les données de la première trouvée. */
+    public static DiskSet launch(PortEditions editions, Options options) {
+        PortEditions.Found f = launchEdition(editions, options);
+        return f == null ? null : f.result().disks();
+    }
+
+    /**
+     * Comme {@link #launch(PortEditions, Options)}, en disant aussi quelle édition a été trouvée
+     * ({@link PortEditions.Found#edition}) ; null si l'utilisateur quitte sans {@code exitOnQuit}.
+     */
+    public static PortEditions.Found launchEdition(PortEditions editions, Options options) {
+        Objects.requireNonNull(editions, "editions");
         if (SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("PortLauncher.launch() bloque : ne pas l'appeler depuis le thread Swing");
         }
+        PortConfig config = editions.main();
         DataDirs dirs = options.dirs() != null ? options.dirs() : DataDirs.desktop(config);
         Theme.useFiles(config.data().usesFiles());
         if (GraphicsEnvironment.isHeadless()) {
-            return headless(config, dirs);
+            return headless(editions, dirs);
         }
-        DiskSet set = new Session(config, dirs, options).run();
-        if (set == null && options.exitOnQuit()) {
+        PortEditions.Found found = new Session(editions, dirs, options).run();
+        if (found == null && options.exitOnQuit()) {
             System.exit(0);
         }
-        return set;
+        return found;
     }
 
     /** Sans écran (serveur, tests) : pas de fenêtre, une erreur claire si les disquettes manquent. */
-    private static DiskSet headless(PortConfig config, DataDirs dirs) {
-        ScanResult r = new DiskScanner(config, dirs).scan(Progress.NONE);
-        if (!r.complete()) {
+    private static PortEditions.Found headless(PortEditions editions, DataDirs dirs) {
+        PortEditions.Found f = editions.scan(dirs, Progress.NONE);
+        if (!f.complete()) {
+            PortConfig config = editions.main();
             String url = config.data().download().map(d -> " ; téléchargement : " + d.url()).orElse("");
             String what = config.data().usesFiles() ? "fichiers du jeu" : "disquettes";
+            String others = editions.others().stream().map(PortConfig::edition).collect(Collectors.joining(", "));
             throw new IllegalStateException(config.game() + " : " + what + " introuvables dans " + dirs.search()
+                    + (others.isEmpty() ? "" : " (ni l'édition " + others + ")")
                     + " (propriété -D" + DataDirs.PROPERTY + " pour un autre dossier)" + url);
         }
-        return r.disks();
+        return f;
     }
 
     // ------------------------------------------------------------------ session interactive
@@ -125,6 +162,7 @@ public final class PortLauncher {
 
     private static final class Session {
 
+        private final PortEditions editions;
         private final PortConfig config;
         private final DataDirs dirs;
         private final Options options;
@@ -139,13 +177,14 @@ public final class PortLauncher {
         private volatile double work;
         private volatile String status = "";
 
-        Session(PortConfig config, DataDirs dirs, Options options) {
-            this.config = config;
+        Session(PortEditions editions, DataDirs dirs, Options options) {
+            this.editions = editions;
+            this.config = editions.main();
             this.dirs = dirs;
             this.options = options;
         }
 
-        DiskSet run() {
+        PortEditions.Found run() {
             onEdt(() -> {
                 window = new LauncherWindow(config.game(), () -> requests.add(new Request(MissingPanel.Action.QUIT, List.of())),
                         files -> requests.add(new Request(MissingPanel.Action.IMPORT, files)));
@@ -154,13 +193,13 @@ public final class PortLauncher {
                 window.show(splash);
             });
             try {
-                ScanResult result = scanWithSplash();
+                PortEditions.Found result = scanWithSplash();
                 String message = null;
                 while (!result.complete()) {
-                    ScanResult shown = result;
+                    ScanResult shown = result.result();
                     String msg = message;
                     onEdt(() -> {
-                        missing = new MissingPanel(config, shown, msg, a -> requests.add(new Request(a, List.of())));
+                        missing = new MissingPanel(config, editions.others(), shown, msg, a -> requests.add(new Request(a, List.of())));
                         window.show(missing);
                     });
                     Request r = requests.take();
@@ -196,7 +235,7 @@ public final class PortLauncher {
                 if (optionsAsked && !showOptions(OptionList.text("play"))) {
                     return null;
                 }
-                return result.disks();
+                return result;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return null;
@@ -214,7 +253,7 @@ public final class PortLauncher {
          * écoulé rapporté à {@code minSplash} : elle se remplit régulièrement, même quand la
          * recherche est instantanée, et n'arrive au bout que lorsque tout est prêt.
          */
-        private ScanResult scanWithSplash() throws InterruptedException {
+        private PortEditions.Found scanWithSplash() throws InterruptedException {
             long start = System.nanoTime();
             long min = Math.max(0, options.minSplash().toNanos());
             AtomicReference<Timer> timer = new AtomicReference<>();
@@ -227,7 +266,7 @@ public final class PortLauncher {
                 t.start();
                 timer.set(t);
             });
-            ScanResult r = new DiskScanner(config, dirs).scan((f, name) -> {
+            PortEditions.Found r = editions.scan(dirs, (f, name) -> {
                 work = f * 0.999; // 100 % seulement quand le résultat est connu
                 status = name.isEmpty() ? Theme.text("searching") : Theme.text("reading", name);
             });
@@ -263,9 +302,9 @@ public final class PortLauncher {
             }
         }
 
-        private ScanResult scanInMissingPanel() {
+        private PortEditions.Found scanInMissingPanel() {
             onEdt(() -> missing.setBusy(true, Theme.text("searching")));
-            ScanResult r = new DiskScanner(config, dirs).scan((f, name) -> SwingUtilities.invokeLater(() -> {
+            PortEditions.Found r = editions.scan(dirs, (f, name) -> SwingUtilities.invokeLater(() -> {
                 missing.setProgress(f);
                 if (!name.isEmpty()) {
                     missing.setBusy(true, Theme.text("reading", name));
@@ -279,7 +318,7 @@ public final class PortLauncher {
 
         private String importFiles(List<Path> files) {
             onEdt(() -> missing.setBusy(true, ""));
-            DiskImporter.Result r = new DiskImporter(dirs.storage(), config).importFiles(files, (f, name) ->
+            DiskImporter.Result r = editions.importFiles(dirs.storage(), files, (f, name) ->
                     SwingUtilities.invokeLater(() -> {
                         missing.setProgress(f);
                         missing.setBusy(true, Theme.text("importing", name));
@@ -319,9 +358,16 @@ public final class PortLauncher {
             onEdt(() -> {
                 JFileChooser fc = new JFileChooser();
                 fc.setMultiSelectionEnabled(true);
-                if (config.data().usesFiles()) {
+                boolean files = editions.all().stream().anyMatch(c -> c.data().usesFiles());
+                boolean disks = editions.all().stream().anyMatch(c -> c.data().usesDisks());
+                if (files && disks) {
+                    // plusieurs éditions : disquettes, archives et images de CD (le .cue est ignoré à l'import)
                     fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "lha", "lzh", "zip"));
+                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("editions.chooser"),
+                            "adf", "adz", "gz", "zip", "lha", "lzh", "iso", "bin", "cue"));
+                } else if (files) {
+                    fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "lha", "lzh", "zip", "iso", "bin", "cue"));
                 } else {
                     fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "adf", "adz", "gz", "zip"));
                 }

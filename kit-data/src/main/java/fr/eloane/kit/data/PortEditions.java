@@ -4,8 +4,11 @@ import fr.eloane.kit.adf.AdfImages;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 
@@ -103,11 +106,15 @@ public final class PortEditions {
      * courant), et ses éditions à côté.
      */
     public static PortEditions locate(ClassLoader loader) throws IOException {
-        PortConfig main = PortConfig.locate(loader);
-        return load(main, name -> {
+        return load(PortConfig.locate(loader), resources(loader));
+    }
+
+    /** Fichiers de configuration lus comme ressources du classpath, sinon dans le dossier courant. */
+    public static Source resources(ClassLoader loader) {
+        return name -> {
             InputStream in = loader.getResourceAsStream(name);
-            return in != null ? in : java.nio.file.Files.newInputStream(java.nio.file.Paths.get(name));
-        });
+            return in != null ? in : Files.newInputStream(Paths.get(name));
+        };
     }
 
     /** La configuration principale ({@code config_adf.json}). */
@@ -159,23 +166,63 @@ public final class PortEditions {
      * @param open    ouvre le fichier, une fois par édition essayée
      */
     public DiskImporter.Result importStream(Path storage, String name, Opener open) {
-        String n = name.toLowerCase(Locale.ROOT);
-        if (n.endsWith(".cue")) {
+        return importWith(name, false, c -> {
+            try (InputStream in = open.open()) {
+                if (in == null) {
+                    throw new FileNotFoundException(name);
+                }
+                return new DiskImporter(storage, c).importStream(name, in);
+            }
+        });
+    }
+
+    /**
+     * Importe des fichiers ou dossiers du disque (desktop : sélecteur, glisser-déposer), chacun
+     * pour l'édition qui le reconnaît, comme {@link #importStream}. Un dossier va aux éditions au
+     * format {@code "files"} : dossier du jeu déjà installé ou CD monté.
+     */
+    public DiskImporter.Result importFiles(Path storage, Collection<Path> files, Progress progress) {
+        List<Path> written = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        int skipped = 0;
+        int i = 0;
+        for (Path p : files) {
+            String name = p.getFileName() == null ? p.toString() : p.getFileName().toString();
+            progress.update((double) i++ / Math.max(1, files.size()), name);
+            DiskImporter.Result r = importWith(name, Files.isDirectory(p),
+                    c -> new DiskImporter(storage, c).importFiles(List.of(p), Progress.NONE));
+            written.addAll(r.written());
+            skipped += r.skipped();
+            problems.addAll(r.problems());
+        }
+        progress.update(1, "");
+        return new DiskImporter.Result(written, skipped, problems);
+    }
+
+    /** Un import par une édition. */
+    private interface Attempt {
+        DiskImporter.Result run(PortConfig edition) throws IOException;
+    }
+
+    /** Essaie les éditions qui reconnaissent ce nom, jusqu'à ce qu'une prenne le fichier. */
+    private DiskImporter.Result importWith(String name, boolean directory, Attempt attempt) {
+        if (!directory && name.toLowerCase(Locale.ROOT).endsWith(".cue")) {
             return new DiskImporter.Result(List.of(), 0, List.of());
         }
         List<PortConfig> tried = new ArrayList<>();
         for (PortConfig c : all) {
-            if (c.data().usesDisks() && AdfImages.isCandidateName(name)) {
+            if (c.data().usesDisks() && !directory && AdfImages.isCandidateName(name)) {
                 tried.add(c);
             }
         }
         for (PortConfig c : all) {
-            if (c.data().usesFiles() && GameFiles.isArchiveName(name)) {
+            if (c.data().usesFiles() && (directory || GameFiles.isArchiveName(name))) {
                 tried.add(c);
             }
         }
         if (tried.isEmpty()) {
-            String what = all.stream().anyMatch(c -> c.data().usesFiles())
+            String what = directory ? "dossier : seules les éditions au format \"files\" en acceptent un"
+                    : all.stream().anyMatch(c -> c.data().usesFiles())
                     ? "ni disquette (.adf, .adz, .zip), ni archive (.lha, .zip), ni image de CD (.iso, .bin)"
                     : "pas une image de disquette (.adf, .adz, .zip)";
             return new DiskImporter.Result(List.of(), 0, List.of(name + " : " + what));
@@ -183,11 +230,8 @@ public final class PortEditions {
         List<String> problems = null;
         for (PortConfig c : tried) {
             DiskImporter.Result r;
-            try (InputStream in = open.open()) {
-                if (in == null) {
-                    throw new FileNotFoundException(name);
-                }
-                r = new DiskImporter(storage, c).importStream(name, in);
+            try {
+                r = attempt.run(c);
             } catch (IOException | RuntimeException e) {
                 r = new DiskImporter.Result(List.of(), 0, List.of(name + " : " + e.getMessage()));
             }

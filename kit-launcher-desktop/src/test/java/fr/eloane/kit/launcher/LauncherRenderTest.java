@@ -85,6 +85,21 @@ class LauncherRenderTest {
                                   "description": "Full game released for free by its authors — 19 archives (183 MB)", "license": "freeware",
                                   "files": [ "https://example.org/demo-game.lha" ] } } }
                 """);
+        // deux éditions : disquettes, ou le CD32
+        PortConfig floppies = PortConfig.parse("""
+                { "game": "Demo Game", "id": "demo", "edition": "Disquettes", "editions": ["config_cd.json"],
+                  "data": { "disks": [ { "label": "Disk 1" }, { "label": "Disk 2" } ],
+                            "download": { "url": "https://example.org/demo-game/",
+                                          "description": "Original Amiga game disks", "license": "commercial" } } }
+                """);
+        PortConfig cd32 = PortConfig.parse("""
+                { "game": "Demo Game", "id": "demo", "edition": "CD32",
+                  "data": { "format": "files", "files": { "required": [ "demo.dat" ] } } }
+                """);
+        ScanResult r5 = new ScanResult(DiskSet.empty(), floppies.data().disks(), false, List.of(Path.of("adf")), List.of());
+        save(new MissingPanel(floppies, List.of(cd32), r5, null, a -> { }), MissingPanel.SIZE.width, MissingPanel.SIZE.height,
+                out.resolve("missing-editions.png"));
+
         Theme.useFiles(true);
         try {
             ScanResult r4 = new ScanResult(DiskSet.empty(), List.of(), false, List.of(Path.of("data")), List.of());
@@ -100,6 +115,24 @@ class LauncherRenderTest {
         IllegalStateException e = assertThrows(IllegalStateException.class, () ->
                 PortLauncher.launch(CONFIG, PortLauncher.Options.defaults().withDirs(DataDirs.of(tmp))));
         assertTrue(e.getMessage().contains("example.org"), e.getMessage());
+    }
+
+    @Test
+    void headlessKeepsTheEditionFound(@TempDir Path tmp) {
+        // l'édition principale manque (disquettes), l'autre n'a besoin de rien : c'est elle qui est retenue
+        PortConfig main = PortConfig.parse("""
+                { "game": "Demo", "id": "demo", "edition": "Floppy disks", "data": { "disks": [ { "label": "Disk 1", "volume": "DEMO1" } ] } }
+                """);
+        PortConfig other = PortConfig.parse("""
+                { "game": "Demo", "id": "demo", "edition": "CD32", "data": { "format": "none" } }
+                """);
+        fr.eloane.kit.data.PortEditions editions = new fr.eloane.kit.data.PortEditions(List.of(main, other));
+        fr.eloane.kit.data.PortEditions.Found f = PortLauncher.launchEdition(editions,
+                PortLauncher.Options.defaults().withDirs(DataDirs.of(tmp)));
+        assertEquals("CD32", f.edition().edition());
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> PortLauncher.launch(main,
+                PortLauncher.Options.defaults().withDirs(DataDirs.of(tmp))));
+        assertTrue(e.getMessage().contains("Demo"), e.getMessage());
     }
 
     @Test

@@ -137,9 +137,11 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
   ```
   Le lanceur cherche chaque édition à son tour et garde la première trouvée ; l'import accepte
   les fichiers de n'importe laquelle (disquettes d'abord, puis archives et images de CD ; un
-  `.cue` est ignoré, les données sont dans le `.bin`), et l'écran « introuvable » cite les autres
-  éditions acceptées. Le jeu sait laquelle a été trouvée par `PortDisks.edition(context)` sur
-  Android, ou `PortEditions.scan(...).edition()` (`fr.eloane.kit.data.PortEditions`).
+  `.cue` est ignoré, les données sont dans le `.bin` ; sur desktop, un dossier comme un CD monté
+  va aux éditions au format `"files"`), et l'écran « introuvable » cite les autres éditions
+  acceptées. Le jeu sait laquelle a été trouvée par `PortDisks.edition(context)` sur Android,
+  `PortLauncher.launchEdition(...)` sur desktop, ou `PortEditions.scan(...).edition()`
+  (`fr.eloane.kit.data.PortEditions`).
 - `download.url` est la page ouverte dans le navigateur.
 - `download.license` : droit de diffuser les disquettes — `freeware` (libérées par les ayants
   droit), `permission` (accord écrit), `commercial` ou `unknown` (par défaut).

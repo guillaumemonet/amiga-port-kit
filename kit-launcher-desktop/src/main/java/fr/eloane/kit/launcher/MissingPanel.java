@@ -21,8 +21,8 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 /**
- * Écran affiché quand les disquettes manquent : explication, zone de dépôt, import, lien vers la
- * page de téléchargement de {@code config_adf.json}.
+ * Écran affiché quand les disquettes manquent : explication, autres éditions acceptées, zone de
+ * dépôt, import, lien vers la page de téléchargement de {@code config_adf.json}.
  */
 final class MissingPanel extends JPanel {
 
@@ -41,6 +41,11 @@ final class MissingPanel extends JPanel {
     private final JComponent buttons;
 
     MissingPanel(PortConfig config, ScanResult result, String message, Consumer<Action> onAction) {
+        this(config, java.util.List.of(), result, message, onAction);
+    }
+
+    MissingPanel(PortConfig config, java.util.List<PortConfig> others, ScanResult result, String message,
+                 Consumer<Action> onAction) {
         super(new BorderLayout());
         setBackground(Theme.BACKGROUND);
         setPreferredSize(SIZE);
@@ -62,6 +67,12 @@ final class MissingPanel extends JPanel {
                 : Theme.text("missing.list", result.missing().stream().map(PortConfig.DiskSpec::label)
                         .collect(Collectors.joining(", ")));
         body.add(Widgets.text(missing, 13f, Font.BOLD, MISSING, TEXT_WIDTH));
+        for (PortConfig other : others) {
+            // autre édition acceptée (PortEditions), le CD32 à côté des disquettes par exemple
+            String what = Theme.text(other.data().usesFiles() ? "edition.files" : "edition.disks");
+            body.add(Box.createVerticalStrut(4));
+            body.add(Widgets.text(Theme.text("other.edition", other.edition(), what), 13f, Font.PLAIN, Theme.TEXT, TEXT_WIDTH));
+        }
         body.add(Box.createVerticalStrut(16));
         if (config.data().localImport()) {
             DropZone zone = new DropZone(Theme.text("drop"));
