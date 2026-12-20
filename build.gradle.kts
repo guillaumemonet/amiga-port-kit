@@ -20,6 +20,15 @@ allprojects {
 val studioLogo = layout.projectDirectory.file("branding/logo.webp")
 extra["studioLogo"] = studioLogo
 
+// Modules Android : mêmes avertissements de compilation que les modules Java.
+subprojects {
+    plugins.withId("com.android.base") {
+        tasks.withType<JavaCompile>().configureEach {
+            options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-serial"))
+        }
+    }
+}
+
 // Modules Java purs (les modules Android ont leur propre build).
 configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"), project(":kit-display"), project(":kit-launcher-desktop"),
         project(":kit-display-desktop"), project(":kit-audio"), project(":kit-audio-desktop"))) {

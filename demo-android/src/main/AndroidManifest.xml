@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:label="Kit demo"
@@ -20,8 +21,11 @@
                 android:value="fr.eloane.kit.demo.DemoGameActivity" />
         </activity>
 
+        <!-- Paysage : ignoré à partir d'Android 16 sur les grands écrans seulement (tablettes),
+             où le kit centre l'image du jeu de toute façon. -->
         <activity
             android:name=".DemoGameActivity"
+            tools:ignore="DiscouragedApi"
             android:theme="@style/kit_LauncherTheme"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"

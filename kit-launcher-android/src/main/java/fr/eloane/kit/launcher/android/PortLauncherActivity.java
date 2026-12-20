@@ -1,6 +1,7 @@
 package fr.eloane.kit.launcher.android;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -126,9 +127,8 @@ public class PortLauncherActivity extends Activity {
             return;
         }
         Intent i = new Intent().setClassName(this, game);
-        startActivity(i);
+        startActivity(i, ActivityOptions.makeCustomAnimation(this, android.R.anim.fade_in, android.R.anim.fade_out).toBundle());
         finish();
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
     // ------------------------------------------------------------------ écran de démarrage
@@ -461,6 +461,9 @@ public class PortLauncherActivity extends Activity {
         return last == null ? "disk.adf" : last;
     }
 
+    // Bundle.get : la valeur d'une méta-donnée peut être un texte ou un nombre (android:value="1500"),
+    // et il n'existe pas de lecture sans type qui ne soit pas dépréciée.
+    @SuppressWarnings("deprecation")
     private String meta(String key) {
         try {
             ActivityInfo ai = getPackageManager().getActivityInfo(getComponentName(), PackageManager.GET_META_DATA);
@@ -522,6 +525,7 @@ public class PortLauncherActivity extends Activity {
     }
 
     /** Écran bord à bord (Android 15+) : le contenu évite les barres système. */
+    @SuppressWarnings("deprecation") // getSystemWindowInset* : seule lecture possible avant Android 11
     private View applyInsets(View root) {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int l;
