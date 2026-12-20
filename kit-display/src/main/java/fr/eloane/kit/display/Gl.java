@@ -163,6 +163,9 @@ public interface Gl {
 
     void glGenerateMipmap(int target);
 
+    /** Lit des pixels du framebuffer lié (GL_RGBA / GL_UNSIGNED_BYTE, rangées du bas vers le haut). */
+    void glReadPixels(int x, int y, int width, int height, int format, int type, ByteBuffer pixels);
+
     // ------------------------------------------------------------------ buffers
 
     int glGenBuffer();

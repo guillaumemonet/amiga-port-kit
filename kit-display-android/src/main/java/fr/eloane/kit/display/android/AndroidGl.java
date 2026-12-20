@@ -136,6 +136,11 @@ final class AndroidGl implements Gl {
     }
 
     @Override
+    public void glReadPixels(int x, int y, int width, int height, int format, int type, ByteBuffer pixels) {
+        GLES20.glReadPixels(x, y, width, height, format, type, pixels);
+    }
+
+    @Override
     public void glTexSubImage2D(int target, int level, int x, int y, int width, int height, int format, int type,
             ByteBuffer pixels) {
         GLES20.glTexSubImage2D(target, level, x, y, width, height, format, type, pixels);
