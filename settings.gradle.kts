@@ -8,7 +8,7 @@ pluginManagement {
 
 rootProject.name = "amiga-port-kit"
 
-include("kit-adf", "kit-data", "kit-display", "kit-launcher-desktop", "kit-display-desktop", "kit-audio",
+include("kit-amiga", "kit-adf", "kit-data", "kit-display", "kit-launcher-desktop", "kit-display-desktop", "kit-audio",
         "kit-audio-desktop")
 
 // Modules Android : seulement si un SDK est disponible (local.properties ou ANDROID_HOME),

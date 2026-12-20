@@ -64,4 +64,41 @@ class LhaArchiveTest {
         System.out.println(compared + " fichiers identiques");
         assertTrue(compared > 0);
     }
+
+    /**
+     * Corpus de vrais fichiers (docs/depack.md de kit-amiga) : chaque entrée LHA du manifeste a été
+     * extraite par l'ancien décodeur -lh5- du kit ; le décodeur Lzh commun doit rendre les mêmes octets.
+     */
+    @Test
+    void corpusIdentiqueALAncienDecodeur() throws Exception {
+        String dir = System.getProperty("kit.depack.corpus");
+        assumeTrue(dir != null, "-Dkit.depack.corpus non fourni");
+        java.util.Map<String, java.util.Map<String, String>> byArchive = new java.util.TreeMap<>();
+        for (String line : Files.readAllLines(Path.of(dir, "manifest.tsv"))) {
+            String[] f = line.split("\t", -1);
+            if (f[0].equals("LHA")) {
+                String entry = f[2].substring("entry=".length(), f[2].indexOf(";method="));
+                byArchive.computeIfAbsent(f[1], k -> new java.util.HashMap<>()).put(entry, f[3]);
+            }
+        }
+        assumeTrue(!byArchive.isEmpty(), "aucune entrée LHA dans le corpus");
+        int compared = 0;
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        for (var a : byArchive.entrySet()) {
+            try (LhaArchive lha = new LhaArchive(Path.of(dir, a.getKey()))) {
+                for (LhaArchive.Entry e = lha.next(); e != null; e = lha.next()) {
+                    String want = a.getValue().get(e.name());
+                    if (want == null) {
+                        continue;
+                    }
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    lha.extract(out);
+                    assertEquals(want, java.util.HexFormat.of().formatHex(sha.digest(out.toByteArray())), e.name());
+                    compared++;
+                }
+            }
+        }
+        System.out.println(compared + " entrées LHA identiques");
+        assertTrue(compared > 0);
+    }
 }
