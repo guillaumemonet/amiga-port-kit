@@ -36,9 +36,9 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
 | `kit-display-android` | game screen: OpenGL ES, renderings, touch pad, gamepads | Android 8+ (API 26) |
-| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker replayer, audio thread | Java 17, Android 8+ |
+| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker replayer, output in step with the game | Java 17, Android 8+ |
 | `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
-| `kit-audio-android` | Android sound output: AudioTrack | Android 8+ (API 26) |
+| `kit-audio-android` | Android sound output: AudioTrack (native rate, low latency) | Android 8+ (API 26) |
 | `demo-android` | demo application | Android |
 
 ## Using it in a port
@@ -53,12 +53,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.8.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.8.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.8.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.8.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.8.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.8.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.9.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.9.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.9.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.9.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.9.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.9.0"))            // synthetic ADFs
 }
 ```
 
@@ -281,8 +281,22 @@ Demos: `./gradlew :kit-display-desktop:demo` (moving test pattern) and the `demo
 ## Sound (`kit-audio`, since 0.8.0)
 
 One `Mixer` per game sums its sources into a 16-bit stereo stream (master volume, soft limiter);
-a `Speaker` plays it on the kit's audio thread, through OpenAL on desktop (Java Sound if OpenAL does
-not open, `-Dkit.audio=openal|javasound|none` to force) and AudioTrack on Android.
+a `Speaker` plays it through OpenAL on desktop (Java Sound if OpenAL does not open,
+`-Dkit.audio=openal|javasound|none` to force) and AudioTrack on Android, at the device's own rate.
+
+**The sound follows the game** (since 0.9.0): after each step of its logic, the game calls
+`speaker.step()`, which renders the sound of that step and hands it to the output without ever
+waiting. Music, sound effects and picture stay together by construction: an effect started during a
+step is heard at the start of that step's sound. The `Speaker` measures what is queued in the output
+(not only what it wrote) and keeps it near a target: enough never to run dry between two steps (a
+60 Hz screen leaves 33 ms between two steps once in six), no more. To hold it, a step's sound is a
+few samples longer or shorter (Paula plays at its period: the pitch does not move); the target goes
+up if the output runs dry and slowly back down. After a pause or a stall (loading), the output is
+emptied and starts again from the target, with no lag left over. A game without steps uses
+`speaker.play()`: a thread fills the output by 10 ms blocks.
+
+`-Dkit.audio.debug=true` (Android: `adb shell setprop log.tag.kit-audio DEBUG`) logs the output
+every second: target, queue, device latency, underruns, correction, rendering time per step.
 
 - `Paula`: the Amiga's four channels. A block (`play`, or `trigger` without touching the loop) then
   the latched loop (`loop`, endless or a number of times); `ended()` counts the sounds that reached
@@ -296,14 +310,20 @@ not open, `-Dkit.audio=openal|javasound|none` to force) and AudioTrack on Androi
   sound, the music takes it back at its next note.
 - Pause: `Game.paused(boolean)` (kit-display) is called when the window is minimised, the Android
   application goes to the background or the Options screen opens; the game calls `speaker.pause`.
+  `Game.pace` gives the speaker the rough pace of the steps (`speaker.pace`); the real one is measured.
+- Speed: each channel is rendered in one go over the block (step computed when the period changes,
+  silent channels skipped, gain ramped over the block), the LED filter runs only when it is on, the
+  limiter has no `tanh`, nothing is allocated while rendering.
 
 ```java
-Mixer mixer = new Mixer();                       // 44.1 kHz
-Paula paula = mixer.paula();
+Speaker speaker = DesktopAudio.open();           // Android: AndroidAudio.open(); the device's rate
+Paula paula = speaker.mixer().paula();
 ProTracker music = ProTracker.of(modBytes, paula);
-Speaker speaker = DesktopAudio.start(mixer);     // Android: AndroidAudio.start(mixer)
 music.start();
+...
+// in Game.step, after the game's logic:
 music.effect(2, sample, 0, sample.length, 428, 64);
+speaker.step();
 ...
 speaker.close();
 ```

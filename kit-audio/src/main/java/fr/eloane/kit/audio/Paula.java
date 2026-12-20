@@ -15,18 +15,23 @@ import java.util.List;
  *   <li>la fin d'un son incrémente {@link Channel#ended()}, comme l'interruption audio qu'attend le
  *       jeu d'origine ;</li>
  *   <li>voies 0 et 3 à gauche, 1 et 2 à droite, avec un peu de chaque côté dans l'autre
- *       ({@link #crossfeed}, pour le casque) ;</li>
+ *       ({@link #crossfeed}, pour le casque) ; une voie peut aussi être placée où l'on veut
+ *       ({@link Channel#pan}, pour les jeux qui placent leurs sons) ;</li>
  *   <li>lecture « bloquée » comme le vrai circuit, ou lissée ({@link Resampling}) ;</li>
  *   <li>filtre « LED » de l'A500 ({@link #filter}) : passe-bas de Butterworth à 2 pôles à 3 275 Hz,
- *       toujours alimenté pour basculer sans claquement.</li>
+ *       calculé seulement quand il est allumé, et repris sans claquement.</li>
  * </ul>
  *
  * <p>Des {@link Ticker}s (lecteur de module, routine de sons d'un jeu) sont appelés pendant le rendu,
  * à l'échantillon près : un lecteur à 50 Hz ou au tempo CIA reste juste quelle que soit la taille
  * des blocs du fil audio.
  *
- * <p>Fils : le jeu appelle les méthodes de son fil ; le fil audio appelle {@link #mix}. Tout passe
- * par le verrou de la puce, gardé le temps d'un bloc (quelques millisecondes).
+ * <p>Fils : en général le jeu appelle {@link #mix} lui-même, après chaque pas ({@link Speaker#step}),
+ * et rien n'attend. Si le son a son propre fil ({@link Speaker#play}), tout passe par le verrou de
+ * la puce, gardé le temps d'un bloc.
+ *
+ * <p>Rendu : chaque voie est calculée d'un trait sur le bloc (pas d'avancée calculé au changement
+ * de période, voies muettes sautées, gain en rampe sur le bloc), sans aucune allocation.
  */
 public final class Paula implements Source {
 
@@ -59,20 +64,22 @@ public final class Paula implements Source {
     private final int rate;
     private final Channel[] channels = new Channel[4];
     private final List<Timer> timers = new ArrayList<>();
-    private final LowPass ledLeft, ledRight;
-    private final float smooth;
+    private final LedFilter ledLeft, ledRight;
+    private final double smoothLog;     // ln(1 - lissage) : décroissance du gain par trame
     private float crossfeed = 0.25f;
-    private boolean filter;
+    private boolean filter, filtering;
     private Resampling resampling = Resampling.NEAREST;
+    private float[] left = new float[0], right = new float[0], mono = new float[0];
+    private float lastLeft, lastRight;
 
     public Paula(int rate) {
         this.rate = rate;
         for (int i = 0; i < 4; i++) {
             channels[i] = new Channel(i);
         }
-        ledLeft = new LowPass(rate);
-        ledRight = new LowPass(rate);
-        smooth = Mixer.smoothing(rate);
+        ledLeft = new LedFilter(rate);
+        ledRight = new LedFilter(rate);
+        smoothLog = Math.log(1 - Mixer.smoothing(rate));
     }
 
     public int rate() {
@@ -107,8 +114,8 @@ public final class Paula implements Source {
 
     /** Ajoute un ticker, appelé une première fois au début du prochain rendu. */
     public synchronized void add(Ticker t) {
-        for (Timer x : timers) {
-            if (x.ticker == t) {
+        for (int i = 0; i < timers.size(); i++) {
+            if (timers.get(i).ticker == t) {
                 return;
             }
         }
@@ -116,7 +123,11 @@ public final class Paula implements Source {
     }
 
     public synchronized void remove(Ticker t) {
-        timers.removeIf(x -> x.ticker == t);
+        for (int i = timers.size() - 1; i >= 0; i--) {
+            if (timers.get(i).ticker == t) {
+                timers.remove(i);
+            }
+        }
     }
 
     /** Coupe les 4 voies. */
@@ -134,7 +145,8 @@ public final class Paula implements Source {
         while (done < frames) {
             int n = frames - done;
             Timer due = null;
-            for (Timer t : timers) {
+            for (int i = 0; i < timers.size(); i++) {
+                Timer t = timers.get(i);
                 if (t.left <= 0) {
                     due = t;
                     break;
@@ -154,42 +166,72 @@ public final class Paula implements Source {
                 continue;
             }
             render(out, done, n);
-            for (Timer t : timers) {
-                t.left -= n;
+            for (int i = 0; i < timers.size(); i++) {
+                timers.get(i).left -= n;
             }
             done += n;
         }
     }
 
     private void render(float[] out, int offset, int frames) {
+        if (left.length < frames) {
+            left = new float[frames];
+            right = new float[frames];
+            mono = new float[frames];
+        }
+        float[] l = left, r = right;
+        java.util.Arrays.fill(l, 0, frames, 0f);
+        java.util.Arrays.fill(r, 0, frames, 0f);
         boolean linear = resampling == Resampling.LINEAR;
-        float cf = crossfeed;
-        for (int i = 0; i < frames; i++) {
-            float l = 0, r = 0;
-            for (int c = 0; c < 4; c++) {
-                Channel ch = channels[c];
-                ch.gainNow += (ch.gain - ch.gainNow) * smooth;
-                if (!ch.dma || ch.idle || ch.period <= 0) {
-                    continue;
+        double decay = Math.exp(smoothLog * frames);
+        boolean sound = false;
+        for (int c = 0; c < 4; c++) {
+            Channel ch = channels[c];
+            if (Float.isNaN(ch.pan)) {
+                sound |= ch.render(c == 0 || c == 3 ? l : r, frames, linear, decay);
+            } else {
+                float[] m = mono;
+                java.util.Arrays.fill(m, 0, frames, 0f);
+                if (ch.render(m, frames, linear, decay)) {
+                    float gl = ch.panLeft, gr = ch.panRight;
+                    for (int i = 0; i < frames; i++) {
+                        l[i] += m[i] * gl;
+                        r[i] += m[i] * gr;
+                    }
+                    sound = true;
                 }
-                float s = ch.sample(linear) * ch.volume * ch.gainNow;
-                if (c == 0 || c == 3) {
-                    l += s;
-                } else {
-                    r += s;
-                }
-                ch.advance(rate);
             }
-            // une voie à fond (127 × 64) vaut environ 0,5 : deux voies d'un côté remplissent l'échelle
-            l /= 16384f;
-            r /= 16384f;
-            float fl = ledLeft.next(l), fr = ledRight.next(r);
-            if (filter) {
-                l = fl;
-                r = fr;
+        }
+        if (filter != filtering) {
+            if (filter) { // reprise sans claquement : le filtre part de la dernière valeur sortie
+                ledLeft.reset(lastLeft);
+                ledRight.reset(lastRight);
             }
-            out[2 * (offset + i)] += l * (1 - cf) + r * cf;
-            out[2 * (offset + i) + 1] += r * (1 - cf) + l * cf;
+            filtering = filter;
+        }
+        if (filtering) {
+            ledLeft.run(l, frames);
+            ledRight.run(r, frames);
+            sound = true;
+        } else if (!sound) {
+            lastLeft = 0;
+            lastRight = 0;
+            return; // rien à ajouter
+        }
+        lastLeft = l[frames - 1];
+        lastRight = r[frames - 1];
+        float cf = crossfeed, keep = 1 - cf;
+        if (cf == 0f) {
+            for (int i = 0, j = 2 * offset; i < frames; i++, j += 2) {
+                out[j] += l[i];
+                out[j + 1] += r[i];
+            }
+        } else {
+            for (int i = 0, j = 2 * offset; i < frames; i++, j += 2) {
+                float a = l[i], b = r[i];
+                out[j] += a * keep + b * cf;
+                out[j + 1] += b * keep + a * cf;
+            }
         }
     }
 
@@ -199,31 +241,6 @@ public final class Paula implements Source {
 
         Timer(Ticker t) {
             ticker = t;
-        }
-    }
-
-    /** Passe-bas de Butterworth à 2 pôles (biquad), coupure du filtre LED de l'A500. */
-    private static final class LowPass {
-        private final float b0, b1, b2, a1, a2;
-        private float x1, x2, y1, y2;
-
-        LowPass(int rate) {
-            double w = Math.tan(Math.PI * Math.min(3275.0, rate * 0.45) / rate), q = Math.sqrt(2);
-            double n = 1 / (1 + q * w + w * w);
-            b0 = (float) (w * w * n);
-            b1 = 2 * b0;
-            b2 = b0;
-            a1 = (float) (2 * (w * w - 1) * n);
-            a2 = (float) ((1 - q * w + w * w) * n);
-        }
-
-        float next(float x) {
-            float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-            x2 = x1;
-            x1 = x;
-            y2 = y1;
-            y1 = Math.abs(y) < 1e-20f ? 0 : y;
-            return y;
         }
     }
 
@@ -237,6 +254,7 @@ public final class Paula implements Source {
         private boolean idle;         // en marche mais muette : bloc fini sans boucle
         private byte[] data;
         private double pos;
+        private double step;          // avancée par trame, calculée au changement de période
         private int end;              // fin (exclue) du bloc en cours
         private byte[] loopData;      // registres de boucle mémorisés
         private int loopStart, loopLength;
@@ -244,10 +262,12 @@ public final class Paula implements Source {
         private int period = 428;
         private int volume;
         private float gain = 1f, gainNow = 1f;
-        private int ended;
+        private float pan = Float.NaN, panLeft, panRight; // NaN : le côté du circuit
+        private int ended, blocks;
 
         Channel(int index) {
             this.index = index;
+            setPeriod(period);
         }
 
         public int index() {
@@ -264,7 +284,7 @@ public final class Paula implements Source {
                 loopLength = 0;
                 loopsLeft = -1;
                 trigger(data, offset, length);
-                this.period = period;
+                setPeriod(period);
                 this.volume = clampVolume(volume);
                 return this;
             }
@@ -286,6 +306,7 @@ public final class Paula implements Source {
                 idle = false;
                 pos = offset;
                 end = e;
+                blocks++;
                 return this;
             }
         }
@@ -310,6 +331,7 @@ public final class Paula implements Source {
                     this.data = data;
                     pos = offset;
                     end = offset + loopLength;
+                    blocks++;
                     if (loopsLeft > 0) {
                         loopsLeft--;
                     }
@@ -320,7 +342,7 @@ public final class Paula implements Source {
 
         public Channel period(int p) {
             synchronized (Paula.this) {
-                period = p;
+                setPeriod(p);
                 return this;
             }
         }
@@ -336,6 +358,24 @@ public final class Paula implements Source {
         public Channel gain(float g) {
             synchronized (Paula.this) {
                 gain = Float.isNaN(g) ? 0f : Math.max(0f, Math.min(1f, g));
+                return this;
+            }
+        }
+
+        /**
+         * Place la voie de -1 (à gauche) à 1 (à droite), à puissance constante ; NaN la remet de son
+         * côté sur l'Amiga (voies 0 et 3 à gauche, 1 et 2 à droite).
+         */
+        public Channel pan(float p) {
+            synchronized (Paula.this) {
+                if (Float.isNaN(p)) {
+                    pan = Float.NaN;
+                } else {
+                    pan = Math.max(-1f, Math.min(1f, p));
+                    double a = (pan + 1) * Math.PI / 4;
+                    panLeft = (float) Math.cos(a);
+                    panRight = (float) Math.sin(a);
+                }
                 return this;
             }
         }
@@ -369,6 +409,16 @@ public final class Paula implements Source {
             }
         }
 
+        /**
+         * Nombre de blocs lancés sur cette voie, début de son ou reprise de boucle : l'interruption
+         * audio du circuit, qui tombe quand il relit l'adresse et la longueur.
+         */
+        public int blocks() {
+            synchronized (Paula.this) {
+                return blocks;
+            }
+        }
+
         /** Nombre de sons arrivés à leur fin sur cette voie (l'interruption audio du jeu d'origine). */
         public int ended() {
             synchronized (Paula.this) {
@@ -376,25 +426,56 @@ public final class Paula implements Source {
             }
         }
 
-        // ---- fil audio, verrou tenu
+        // ---- fil du rendu, verrou tenu
 
-        private float sample(boolean linear) {
-            int ip = (int) pos;
-            int a = data[ip];
-            if (!linear) {
-                return a;
-            }
-            int nx = ip + 1;
-            int b = nx < end ? data[nx]
-                    : loopData != null && loopLength > 2 && loopsLeft != 0 ? loopData[loopStart] : 0;
-            return a + (b - a) * (float) (pos - ip);
+        private void setPeriod(int p) {
+            period = p;
+            step = PAL_CLOCK / Math.max(MIN_PERIOD, p) / rate;
         }
 
-        private void advance(int rate) {
-            pos += PAL_CLOCK / Math.max(MIN_PERIOD, period) / rate;
-            if (pos >= end) {
-                wrap();
+        /**
+         * Ajoute {@code frames} trames de la voie à {@code buf} ; le gain va de sa valeur actuelle
+         * vers la cible en rampe sur le bloc. Renvoie false si la voie n'a rien joué.
+         */
+        private boolean render(float[] buf, int frames, boolean linear, double decay) {
+            float g0 = gainNow, g1 = (float) (gain + (g0 - gain) * decay);
+            if (Math.abs(g1 - gain) < 1e-4f) {
+                g1 = gain;
             }
+            gainNow = g1;
+            if (!dma || idle || period <= 0) {
+                return false;
+            }
+            float scale = volume / 16384f; // une voie à fond (127 × 64) vaut environ 0,5
+            float m = g0 * scale, dm = (g1 - g0) * scale / frames;
+            byte[] d = data;
+            double p = pos, st = step;
+            int e = end;
+            for (int i = 0; i < frames; i++) {
+                int ip = (int) p;
+                if (linear) {
+                    int a = d[ip], nx = ip + 1;
+                    int b = nx < e ? d[nx]
+                            : loopData != null && loopLength > 2 && loopsLeft != 0 ? loopData[loopStart] : 0;
+                    buf[i] += (a + (b - a) * (float) (p - ip)) * m;
+                } else {
+                    buf[i] += d[ip] * m;
+                }
+                m += dm;
+                p += st;
+                if (p >= e) {
+                    pos = p;
+                    wrap();
+                    if (idle) {
+                        return true;
+                    }
+                    d = data;
+                    p = pos;
+                    e = end;
+                }
+            }
+            pos = p;
+            return true;
         }
 
         private void wrap() {
@@ -406,6 +487,7 @@ public final class Paula implements Source {
                 data = loopData;
                 pos = loopStart + over;
                 end = loopStart + loopLength;
+                blocks++;
                 if (loopsLeft > 0) {
                     loopsLeft--;
                 }

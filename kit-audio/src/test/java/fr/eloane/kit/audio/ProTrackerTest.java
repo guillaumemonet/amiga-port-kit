@@ -119,6 +119,24 @@ class ProTrackerTest {
     }
 
     @Test
+    void vblankReplayerTakesEveryFxxAsASpeed() throws IOException {
+        // F40 : tempo 64 en PT2.3 (64 lignes × 6 pas de 39 ms : 15 s le morceau) ; vitesse 64 pour
+        // un lecteur VBlank (64 × 64 pas de 20 ms : 82 s).
+        int[][][] r = rows(1);
+        r[0][0] = new int[] {0, 0, 0xF40};
+        Paula cia = new Paula(RATE), vbl = new Paula(RATE);
+        ProTracker a = ProTracker.of(module(r, 0), cia), b = ProTracker.of(module(r, 0), vbl).vblank(true);
+        a.start();
+        b.start();
+        for (int i = 0; i < 20; i++) {
+            render(cia, RATE);
+            render(vbl, RATE);
+        }
+        assertEquals(1, a.loops());
+        assertEquals(0, b.loops());
+    }
+
+    @Test
     void volumeSlideFadesTheNote() throws IOException {
         int[][][] r = rows(2);
         r[0][0] = new int[] {428, 1, 0};

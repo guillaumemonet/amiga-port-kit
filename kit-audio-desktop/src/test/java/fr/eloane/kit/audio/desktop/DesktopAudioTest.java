@@ -11,14 +11,17 @@ class DesktopAudioTest {
     /** Une sortie s'ouvre toujours : OpenAL, Java Sound, ou le silence sur une machine sans son. */
     @Test
     void opensAnOutputOrSilence() throws InterruptedException {
-        try (Speaker s = DesktopAudio.start(new Mixer())) {
-            for (int i = 0; i < 50 && s.output().equals("…"); i++) {
+        try (Speaker s = DesktopAudio.open()) {
+            assertTrue(s.output().startsWith("OpenAL") || s.output().startsWith("Java Sound")
+                    || s.output().startsWith("silence"), s.output());
+            for (int i = 0; i < 10; i++) {
+                s.step();
                 Thread.sleep(20);
             }
-            assertTrue(s.output().equals("OpenAL") || s.output().equals("Java Sound") || s.output().equals("silence"),
-                    s.output());
             s.pause(true);
+            s.step();
             s.pause(false);
+            s.step();
         }
     }
 
@@ -28,7 +31,7 @@ class DesktopAudioTest {
         System.setProperty("kit.audio", "none");
         try (Speaker s = DesktopAudio.start(new Mixer())) {
             Thread.sleep(100);
-            assertEquals("silence", s.output());
+            assertTrue(s.output().startsWith("silence"), s.output());
         } finally {
             if (before == null) {
                 System.clearProperty("kit.audio");

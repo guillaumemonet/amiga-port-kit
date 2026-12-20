@@ -10,7 +10,8 @@ import java.io.IOException;
  * de scie qui lit la position du vibrato, glissés fins rejoués pendant un retard de motif,
  * changement d'instrument en fin de boucle, recherche de période de l'arpège. Tempo CIA (Fxx de 32
  * à 255) et vitesse (Fxx sous 32) ; F00 n'arrête pas le morceau, qui boucle. E0x allume ou éteint
- * le filtre « LED » de la puce.
+ * le filtre « LED » de la puce. {@link #vblank} : lecteur sans tempo CIA (PT 1.x « VBlank »), où
+ * tout Fxx est une vitesse et le pas reste de 1/50 s.
  *
  * <p>Les voies sont partagées avec les bruitages du jeu, comme sur l'Amiga : {@link #effect} prête
  * une voie le temps d'un son, la musique la reprend ensuite à sa note suivante.
@@ -80,6 +81,7 @@ public final class ProTracker implements Paula.Ticker {
 
     private boolean started;
     private boolean ledFilter = true;
+    private boolean vblank;
     private float volume = 1f;
     private double fadeTotal, fadeLeft; // en secondes ; fadeTotal 0 : pas de fondu
 
@@ -103,6 +105,20 @@ public final class ProTracker implements Paula.Ticker {
     public ProTracker ledFilter(boolean follow) {
         synchronized (paula) {
             ledFilter = follow;
+            return this;
+        }
+    }
+
+    /**
+     * Lecteur « VBlank » (PT 1.x appelé à chaque image, sans tempo CIA) : tout Fxx non nul est une
+     * vitesse, le tempo reste à 125 (un pas tous les 1/50 s). Faux par défaut.
+     */
+    public ProTracker vblank(boolean on) {
+        synchronized (paula) {
+            vblank = on;
+            if (on) {
+                bpm = 125;
+            }
             return this;
         }
     }
@@ -691,7 +707,7 @@ public final class ProTracker implements Paula.Ticker {
         if (p == 0) {
             return; // F00 would stop the song in PT; we keep looping
         }
-        if (p < 32) {
+        if (p < 32 || vblank) {
             counter = 0;
             speed = p;
         } else {

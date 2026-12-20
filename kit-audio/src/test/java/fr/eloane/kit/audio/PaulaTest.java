@@ -143,4 +143,20 @@ class PaulaTest {
         render(p, RATE);
         assertEquals(3, ticks[0]);
     }
+
+    @Test
+    void panPlacesAChannelAnywhere() {
+        Paula p = new Paula(RATE).crossfeed(0);
+        byte[] s = square(64);
+        p.channel(0).play(s, 0, s.length, 428, 64).loop(s, 0, s.length).pan(1f); // voie de gauche, à droite
+        float[] out = render(p, 4410);
+        assertEquals(0, energy(out, 0), 1e-9);
+        assertTrue(energy(out, 1) > 0);
+        p.channel(0).pan(0f);                                                     // au centre
+        out = render(p, 4410);
+        assertEquals(energy(out, 0), energy(out, 1), energy(out, 0) * 1e-6);
+        p.channel(0).pan(Float.NaN);                                              // de son côté
+        out = render(p, 4410);
+        assertEquals(0, energy(out, 1), 1e-9);
+    }
 }
