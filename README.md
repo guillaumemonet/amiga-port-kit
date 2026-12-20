@@ -192,7 +192,31 @@ Demo: `./gradlew :kit-launcher-desktop:demo -Pconfig=path/config_adf.json -Padf=
 </activity>
 ```
 
-The game activity gets its data with `PortDisks.get(this)`. Imports go through the Android file
+The game activity extends `GameActivity<T>` (kit-display-android, since 0.9.0), which does
+everything that is shared: back to the launcher when disks are missing, data preparation on a
+worker thread with a waiting message, "disks unreadable" on error, screen kept on, immersive full
+screen, game and sound paused in the background, Back (gesture included, Android 13+) closing
+Options or asking before leaving, keyboard and gamepads. The port only provides `prepare` (on the
+worker thread), `game` and `geometry`, plus `touchKeys`, `bindKeys`, `ready`, `started` if needed;
+a subclass adds the rest (views over the game with `root()`).
+
+```java
+public final class MyGameActivity extends GameActivity<Path> {
+    protected Path prepare(DiskSet disks, Progress progress) throws Exception {
+        return Extractor.install(disks, new File(getFilesDir(), "data").toPath(), progress::step);
+    }
+    protected Game game(Path data) {
+        MyGame game = new MyGame(data);
+        game.onQuit(this::quit);
+        return game;
+    }
+    protected Geometry geometry() {
+        return Geometry.of(320, 256);
+    }
+}
+```
+
+The disks come from `PortDisks.get(this)` (handed to `prepare`). Imports go through the Android file
 picker and are copied into the app's storage; players can also copy their files into
 `Android/data/<package>/files/adf`.
 

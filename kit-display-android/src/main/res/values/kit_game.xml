@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- GameActivity : préparation des données, erreurs, sortie -->
+    <string name="kit_game_preparing">Preparing the game data…</string>
+    <string name="kit_game_preparing_step">Preparing the game data…\n\n%1$s</string>
+    <string name="kit_game_unreadable">The game disks cannot be read</string>
+    <string name="kit_game_quit_question">Quit the game?</string>
+    <string name="kit_game_quit">Quit</string>
+    <string name="kit_game_cancel">Cancel</string>
+</resources>

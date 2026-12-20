@@ -199,7 +199,31 @@ Démo : `./gradlew :kit-launcher-desktop:demo -Pconfig=chemin/config_adf.json -P
 </activity>
 ```
 
-L'activité du jeu récupère ses disquettes avec `PortDisks.get(this)`. Les imports passent par le
+L'activité du jeu hérite de `GameActivity<T>` (kit-display-android, depuis 0.9.0), qui fait tout
+ce qui est commun : retour au lanceur s'il manque des disquettes, préparation des données sur un
+fil de travail avec un message d'attente, « Disquettes illisibles » en cas d'erreur, écran allumé,
+plein écran immersif, pause et son coupés en arrière-plan, Retour (geste compris, Android 13+) qui
+ferme « Options » ou demande avant de quitter, clavier et manettes. Le portage ne fournit que
+`prepare` (sur le fil de travail), `game` et `geometry`, et au besoin `touchKeys`, `bindKeys`,
+`ready`, `started` ; une classe héritée ajoute le reste (vues par-dessus le jeu avec `root()`).
+
+```java
+public final class MonJeuActivity extends GameActivity<Path> {
+    protected Path prepare(DiskSet disks, Progress progress) throws Exception {
+        return Extracteur.installe(disks, new File(getFilesDir(), "data").toPath(), progress::step);
+    }
+    protected Game game(Path data) {
+        MonJeu jeu = new MonJeu(data);
+        jeu.onQuit(this::quit);
+        return jeu;
+    }
+    protected Geometry geometry() {
+        return Geometry.of(320, 256);
+    }
+}
+```
+
+Les disquettes viennent de `PortDisks.get(this)` (donné à `prepare`). Les imports passent par le
 sélecteur de fichiers Android et sont copiés dans le stockage de l'application ; le joueur peut
 aussi copier ses fichiers dans `Android/data/<paquet>/files/adf`.
 

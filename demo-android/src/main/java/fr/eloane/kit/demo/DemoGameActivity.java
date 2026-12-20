@@ -1,82 +1,50 @@
 package fr.eloane.kit.demo;
 
-import android.app.Activity;
-import android.os.Bundle;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.WindowManager;
+import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.display.Button;
 import fr.eloane.kit.display.Frame;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
 import fr.eloane.kit.display.Pad;
 import fr.eloane.kit.display.TouchKey;
-import fr.eloane.kit.display.android.GameScreen;
+import fr.eloane.kit.display.android.GameActivity;
 import java.util.List;
 
 /**
  * Tient lieu de jeu : mire animée (damier qui défile, dégradés) et un carré qui suit la manette,
- * pour essayer l'affichage, les rendus, le pad tactile et les manettes du kit.
+ * pour essayer l'affichage, les rendus, le pad tactile et les manettes du kit. Exemple minimal de
+ * {@link GameActivity} : rien à préparer, pas de disquette exigée.
  */
-public final class DemoGameActivity extends Activity {
-
-    private GameScreen screen;
+public final class DemoGameActivity extends GameActivity<Void> {
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        screen = new GameScreen(this, new Pattern(), Geometry.of(320, 256), List.of(
+    protected boolean ready(DiskSet disks) {
+        return true;                                       // la mire n'a besoin d'aucune disquette
+    }
+
+    @Override
+    protected Void prepare(DiskSet disks, Progress progress) {
+        return null;
+    }
+
+    @Override
+    protected Game game(Void prepared) {
+        return new Pattern();
+    }
+
+    @Override
+    protected Geometry geometry() {
+        return Geometry.of(320, 256);
+    }
+
+    @Override
+    protected List<TouchKey> touchKeys() {
+        return List.of(
                 TouchKey.action(Button.FIRE, "FIRE"),
                 TouchKey.action(Button.FIRE2, "JUMP"),
                 TouchKey.top(Button.START, "PAUSE", TouchKey.Place.TOP_RIGHT),
                 TouchKey.top(Button.Y, "SOUND", TouchKey.Place.TOP_RIGHT),
-                TouchKey.top(Button.SELECT, "MENU", TouchKey.Place.TOP_LEFT)));
-        setContentView(screen.view());
-    }
-
-    @Override
-    protected void onPause() {
-        screen.onPause();
-        super.onPause();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        screen.onResume();
-        immersive();
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean focus) {
-        super.onWindowFocusChanged(focus);
-        if (focus) {
-            immersive();
-        }
-    }
-
-    @SuppressWarnings("deprecation") // la seule façon commune à Android 8 et aux suivants
-    private void immersive() {
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-    }
-
-
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
-        if (screen.optionsOpen()) {
-            return screen.onKey(e);
-        }
-        return e.getKeyCode() != KeyEvent.KEYCODE_BACK && screen.onKey(e) || super.dispatchKeyEvent(e);
-    }
-
-    @Override
-    public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        return screen.onMotion(e) || super.dispatchGenericMotionEvent(e);
+                TouchKey.top(Button.SELECT, "MENU", TouchKey.Place.TOP_LEFT));
     }
 
     /** La mire. */

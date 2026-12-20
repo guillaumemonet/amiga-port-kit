@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kit_game_preparing">Préparation des données du jeu…</string>
+    <string name="kit_game_preparing_step">Préparation des données du jeu…\n\n%1$s</string>
+    <string name="kit_game_unreadable">Les disquettes du jeu sont illisibles</string>
+    <string name="kit_game_quit_question">Quitter le jeu ?</string>
+    <string name="kit_game_quit">Quitter</string>
+    <string name="kit_game_cancel">Annuler</string>
+</resources>
