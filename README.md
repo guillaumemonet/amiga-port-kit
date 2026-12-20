@@ -124,6 +124,18 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
   bin/cue pair, alone or zipped as in the usual dumps), whose files are extracted like an
   archive's, with their CD paths (`"required": ["DATA/LEVELS.DAT"]`); or points to the folder of a
   mounted CD. The reader is `fr.eloane.kit.adf.IsoImage`.
+- `"editions"` (optional): other editions of the game the port accepts, for example the CD32
+  next to the floppies. Each is a complete configuration file placed next to `config_adf.json`
+  (resources, Android assets) with the same `id`; `"edition"` names it for the player:
+  ```json
+  { "game": "Demo Game", "id": "demo", "edition": "Floppy disks",
+    "editions": ["config_cd.json"], "data": { "format": "ADF", ... } }
+  ```
+  The launcher looks for each edition in turn and keeps the first one found; the import accepts
+  the files of any of them (floppies first, then archives and CD images; a `.cue` is skipped, the
+  data is in the `.bin`), and the "not found" screen lists the other accepted editions. The game
+  learns which one was found with `PortDisks.edition(context)` on Android, or
+  `PortEditions.scan(...).edition()` (`fr.eloane.kit.data.PortEditions`).
 - `download.url` is the page opened in the browser.
 - `download.license`: right to distribute the data — `freeware` (released by the rights holders),
   `permission` (written agreement), `commercial` or `unknown` (default).

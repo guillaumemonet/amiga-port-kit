@@ -25,6 +25,10 @@
     <string name="kit_missing_title">Game disks not found</string>
     <string name="kit_missing_intro">%1$s needs the original game disks (ADF files). They are not included with this port.</string>
     <string name="kit_missing_list">Missing: %1$s</string>
+    <!-- autre édition acceptée (PortEditions) : nom de l'édition, ce qu'il faut importer -->
+    <string name="kit_other_edition">Also accepted: %1$s (%2$s)</string>
+    <string name="kit_edition_disks">floppy disk images .adf, .adz or .zip</string>
+    <string name="kit_edition_files">CD image .iso or .bin with its .cue, or archive .lha or .zip</string>
     <string name="kit_missing_none">No disk of the game was found.</string>
     <string name="kit_import">Import files…</string>
     <string name="kit_download">Download page</string>

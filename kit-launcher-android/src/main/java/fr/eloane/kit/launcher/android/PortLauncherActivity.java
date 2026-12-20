@@ -33,13 +33,12 @@ import android.widget.Toast;
 import fr.eloane.kit.data.DataDirs;
 import fr.eloane.kit.data.DiskDownloader;
 import fr.eloane.kit.data.DiskImporter;
-import fr.eloane.kit.data.DiskScanner;
 import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.data.PortConfig;
+import fr.eloane.kit.data.PortEditions;
 import fr.eloane.kit.data.ScanResult;
 import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.OptionList;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -66,8 +65,10 @@ import java.util.stream.Collectors;
  * </activity>
  * }</pre>
  *
- * Le fichier {@code config_adf.json} va dans {@code src/main/assets/}. L'activité du jeu récupère
- * ses disquettes avec {@link PortDisks#get}. Pour un autre enchaînement, surcharger
+ * Le fichier {@code config_adf.json} va dans {@code src/main/assets/}, avec les fichiers des autres
+ * éditions qu'il nomme ({@code "editions"}, voir {@link PortEditions}) : la première trouvée est
+ * retenue, et l'import accepte les fichiers de chacune. L'activité du jeu récupère ses disquettes
+ * avec {@link PortDisks#get}, et l'édition trouvée avec {@link PortDisks#edition}. Pour un autre enchaînement, surcharger
  * {@link #onDisksReady}.
  */
 public class PortLauncherActivity extends Activity {
@@ -84,6 +85,7 @@ public class PortLauncherActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private PortConfig config;
+    private PortEditions editions;
     private DataDirs dirs;
     private ProgressStripView strip;
     private TextView status;
@@ -103,6 +105,7 @@ public class PortLauncherActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         config = PortDisks.config(this);
+        editions = PortDisks.editions(this);
         dirs = PortDisks.dirs(this);
         showSplash();
         startSplashScan();
@@ -198,7 +201,7 @@ public class PortLauncherActivity extends Activity {
         strip.postOnAnimation(frame);
 
         worker.execute(() -> {
-            ScanResult r = new DiskScanner(config, dirs).scan((f, name) -> {
+            PortEditions.Found r = editions.scan(dirs, (f, name) -> {
                 work = (float) f * 0.999f;
                 statusText = name.isEmpty() ? getString(res(R.string.kit_searching, R.string.kit_files_searching)) : getString(R.string.kit_reading, name);
             });
@@ -217,9 +220,10 @@ public class PortLauncherActivity extends Activity {
         });
     }
 
-    private void done(ScanResult r, String message) {
+    private void done(PortEditions.Found found, String message) {
+        ScanResult r = found.result();
         if (r.complete()) {
-            PortDisks.set(r.disks());
+            PortDisks.set(r.disks(), found.edition());
             if (optionsAsked) {
                 optionsAsked = false;
                 showOptions(OptionList.text("play"), () -> onDisksReady(r.disks()));
@@ -256,6 +260,10 @@ public class PortLauncherActivity extends Activity {
                 : getString(R.string.kit_missing_list, r.missing().stream().map(PortConfig.DiskSpec::label)
                         .collect(Collectors.joining(", ")));
         col.addView(spaced(text(14, R.color.kit_missing, Typeface.BOLD), missing, 6));
+        for (PortConfig other : editions.others()) {
+            String what = getString(other.data().usesFiles() ? R.string.kit_edition_files : R.string.kit_edition_disks);
+            col.addView(spaced(text(14, R.color.kit_text, Typeface.NORMAL), getString(R.string.kit_other_edition, other.edition(), what), 6));
+        }
 
         info = text(13, R.color.kit_muted, Typeface.NORMAL);
         col.addView(spaced(info, message == null ? "" : message, 12));
@@ -354,7 +362,6 @@ public class PortLauncherActivity extends Activity {
     private void importUris(List<Uri> uris) {
         setBusy(true);
         worker.execute(() -> {
-            DiskImporter importer = new DiskImporter(dirs.storage(), config);
             int written = 0;
             List<String> problems = new ArrayList<>();
             for (int k = 0; k < uris.size(); k++) {
@@ -365,17 +372,9 @@ public class PortLauncherActivity extends Activity {
                     strip.setFraction(f);
                     info.setText(getString(R.string.kit_importing, name));
                 });
-                try (InputStream in = getContentResolver().openInputStream(u)) {
-                    if (in == null) {
-                        problems.add(name);
-                        continue;
-                    }
-                    DiskImporter.Result r = importer.importStream(name, in);
-                    written += r.written().size();
-                    problems.addAll(r.problems());
-                } catch (Exception e) {
-                    problems.add(name + " : " + e.getMessage());
-                }
+                DiskImporter.Result r = editions.importStream(dirs.storage(), name, () -> getContentResolver().openInputStream(u));
+                written += r.written().size();
+                problems.addAll(r.problems());
             }
             String msg = written == 0 ? getString(res(R.string.kit_nothing_imported, R.string.kit_files_nothing_imported)) : getResources().getQuantityString(res(R.plurals.kit_imported, R.plurals.kit_files_imported), written, written);
             if (!problems.isEmpty()) {
@@ -411,7 +410,7 @@ public class PortLauncherActivity extends Activity {
     private void rescan(String message) {
         setBusy(true);
         worker.execute(() -> {
-            ScanResult r = new DiskScanner(config, dirs).scan((f, name) -> main.post(() -> {
+            PortEditions.Found r = editions.scan(dirs, (f, name) -> main.post(() -> {
                 strip.setFraction((float) f);
                 if (!name.isEmpty()) {
                     info.setText(getString(R.string.kit_reading, name));

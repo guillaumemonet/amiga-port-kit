@@ -2,9 +2,9 @@ package fr.eloane.kit.launcher.android;
 
 import android.content.Context;
 import fr.eloane.kit.data.DataDirs;
-import fr.eloane.kit.data.DiskScanner;
 import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.data.PortConfig;
+import fr.eloane.kit.data.PortEditions;
 import fr.eloane.kit.data.Progress;
 import java.io.File;
 import java.io.IOException;
@@ -23,13 +23,19 @@ import java.io.UncheckedIOException;
  * recréé le processus directement sur l'activité du jeu, {@link #get} refait la recherche
  * (rapide : les fichiers sont déjà dans le stockage de l'application).
  *
+ * <p>Un jeu publié en plusieurs éditions (disquettes, CD32…) les déclare dans
+ * {@code config_adf.json} ({@code "editions"}, voir {@link PortEditions}) ; la première trouvée
+ * est retenue, et {@link #edition} dit laquelle.
+ *
  * <p>Dossiers examinés : {@code <files>/adf} (où vont les imports), puis
  * {@code Android/data/<paquet>/files/adf}, où l'utilisateur peut copier ses fichiers par USB.
  */
 public final class PortDisks {
 
     private static volatile DiskSet current;
+    private static volatile PortConfig edition;
     private static volatile PortConfig config;
+    private static volatile PortEditions editions;
 
     private PortDisks() {
     }
@@ -42,7 +48,9 @@ public final class PortDisks {
                 d = current;
                 if (d == null) {
                     Context app = context.getApplicationContext();
-                    d = new DiskScanner(config(app), dirs(app)).scan(Progress.NONE).disks();
+                    PortEditions.Found f = editions(app).scan(dirs(app), Progress.NONE);
+                    edition = f.edition();
+                    d = f.result().disks();
                     current = d;
                 }
             }
@@ -50,8 +58,36 @@ public final class PortDisks {
         return d;
     }
 
-    static void set(DiskSet disks) {
+    /**
+     * L'édition dont viennent les données de {@link #get} : la configuration principale, ou une
+     * des éditions qu'elle nomme dans {@code "editions"} (le CD32, par exemple).
+     */
+    public static PortConfig edition(Context context) {
+        get(context);
+        return edition;
+    }
+
+    static void set(DiskSet disks, PortConfig found) {
+        edition = found;
         current = disks;
+    }
+
+    /**
+     * {@code config_adf.json} et les éditions qu'il nomme dans {@code "editions"}, lues dans les
+     * assets de l'application.
+     */
+    public static PortEditions editions(Context context) {
+        PortEditions e = editions;
+        if (e == null) {
+            Context app = context.getApplicationContext();
+            try {
+                e = PortEditions.load(config(app), name -> app.getAssets().open(name));
+            } catch (IOException ex) {
+                throw new UncheckedIOException("assets : " + ex.getMessage(), ex);
+            }
+            editions = e;
+        }
+        return e;
     }
 
     /** {@code config_adf.json}, lu dans les assets de l'application. */

@@ -26,6 +26,8 @@ import java.util.stream.Collectors;
  *   "game": "Demo Game",
  *   "id": "demo-game",                       // facultatif : déduit de "game"
  *   "render3d": false,                             // facultatif : le jeu dessine en 3D (résolution dans les Options)
+ *   "edition": "Disquettes",                       // facultatif : nom de cette édition (par défaut "game")
+ *   "editions": ["config_cd.json"],                // facultatif : autres éditions acceptées (voir PortEditions)
  *   "data": {
  *     "required": true,
  *     "format": "ADF",                             // "ADF" ou "none" (jeu sans disquette)
@@ -48,8 +50,12 @@ import java.util.stream.Collectors;
  * @param id   identifiant court du portage, utilisé pour le dossier de données
  * @param data ce que le portage attend comme données d'origine
  * @param render3d le jeu dessine en 3D : l'écran « Options » propose la résolution de la 3D
+ * @param edition  nom de cette édition du jeu, affiché quand le portage en accepte plusieurs
+ *                 (« Disquettes », « CD32 »…) ; par défaut {@code game}
+ * @param editions autres éditions acceptées : noms de leurs fichiers de configuration, rangés à
+ *                 côté de celui-ci (ressources, assets Android) ; voir {@link PortEditions}
  */
-public record PortConfig(String game, String id, Data data, boolean render3d) {
+public record PortConfig(String game, String id, Data data, boolean render3d, String edition, List<String> editions) {
 
     /** Nom de la ressource et du fichier de configuration. */
     public static final String FILE_NAME = "config_adf.json";
@@ -58,6 +64,12 @@ public record PortConfig(String game, String id, Data data, boolean render3d) {
         Objects.requireNonNull(game, "game");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(data, "data");
+        edition = edition == null || edition.trim().isEmpty() ? game : edition;
+        editions = editions == null ? List.of() : List.copyOf(editions);
+    }
+
+    public PortConfig(String game, String id, Data data, boolean render3d) {
+        this(game, id, data, render3d, null, List.of());
     }
 
     public PortConfig(String game, String id, Data data) {
@@ -289,7 +301,8 @@ public record PortConfig(String game, String id, Data data, boolean render3d) {
         }
         Data data = new Data(bool(d, "required", true), format,
                 bool(d, "localImport", true), disks, download, files);
-        return new PortConfig(game, id, data, bool(root, "render3d", false));
+        return new PortConfig(game, id, data, bool(root, "render3d", false), str(root, "edition").orElse(null),
+                strings(root.get("editions"), "editions"));
     }
 
     private static URI http(String url, String where) {

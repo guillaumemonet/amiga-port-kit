@@ -127,6 +127,19 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
   d'un couple bin/cue, seul ou zippé comme dans les copies courantes), dont les fichiers sont
   extraits comme ceux d'une archive, avec leurs chemins sur le CD (`"required": ["DATA/LEVELS.DAT"]`) ;
   ou désigne le dossier d'un CD monté. Le lecteur est `fr.eloane.kit.adf.IsoImage`.
+- `"editions"` (facultatif) : autres éditions du jeu acceptées par le portage, par exemple le
+  CD32 à côté des disquettes. Chacune est un fichier de configuration complet rangé à côté de
+  `config_adf.json` (ressources, assets Android), avec le même `id` ; `"edition"` la nomme pour le
+  joueur :
+  ```json
+  { "game": "Demo Game", "id": "demo", "edition": "Disquettes",
+    "editions": ["config_cd.json"], "data": { "format": "ADF", ... } }
+  ```
+  Le lanceur cherche chaque édition à son tour et garde la première trouvée ; l'import accepte
+  les fichiers de n'importe laquelle (disquettes d'abord, puis archives et images de CD ; un
+  `.cue` est ignoré, les données sont dans le `.bin`), et l'écran « introuvable » cite les autres
+  éditions acceptées. Le jeu sait laquelle a été trouvée par `PortDisks.edition(context)` sur
+  Android, ou `PortEditions.scan(...).edition()` (`fr.eloane.kit.data.PortEditions`).
 - `download.url` est la page ouverte dans le navigateur.
 - `download.license` : droit de diffuser les disquettes — `freeware` (libérées par les ayants
   droit), `permission` (accord écrit), `commercial` ou `unknown` (par défaut).
