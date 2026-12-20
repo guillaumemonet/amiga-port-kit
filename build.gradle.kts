@@ -73,3 +73,42 @@ configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"
         }
     }
 }
+
+// Javadoc de tout le kit en un seul site (publiée sur GitHub Pages, branche gh-pages) :
+//   ./gradlew javadocSite  →  build/docs/javadoc-site
+// Avec le SDK Android, les modules Android y sont aussi (android.jar et classes R générées).
+val javadocSite = tasks.register<Javadoc>("javadocSite") {
+    group = "documentation"
+    description = "Javadoc de tous les modules du kit, en un seul site."
+    setDestinationDir(layout.buildDirectory.dir("docs/javadoc-site").get().asFile)
+    title = "amiga-port-kit $version"
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        docEncoding = "UTF-8"
+        charSet = "UTF-8"
+        windowTitle = "amiga-port-kit $version"
+        addStringOption("Xdoclint:none", "-quiet")
+    }
+}
+
+gradle.projectsEvaluated {
+    javadocSite.configure {
+        for (p in subprojects) {
+            val sets = p.extensions.findByType<SourceSetContainer>()
+            if (sets != null) {
+                for (name in listOf("main", "testFixtures")) {
+                    val set = sets.findByName(name) ?: continue
+                    source(set.allJava)
+                    classpath += set.compileClasspath + set.output
+                }
+            }
+            val android = p.extensions.findByType<com.android.build.api.variant.LibraryAndroidComponentsExtension>()
+            if (android != null) {
+                source(p.fileTree("src/main/java") { include("**/*.java") })
+                classpath += files(android.sdkComponents.bootClasspath)
+                classpath += files(p.layout.buildDirectory.file("intermediates/compile_r_class_jar/release/generateReleaseRFile/R.jar"))
+                dependsOn("${p.path}:generateReleaseRFile")
+            }
+        }
+    }
+}

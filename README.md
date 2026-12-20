@@ -2,6 +2,9 @@
 
 *[Version française](README_fr.md)*
 
+API reference (javadoc of every module): [guillaumemonet.github.io/amiga-port-kit](https://guillaumemonet.github.io/amiga-port-kit/),
+regenerated with `./gradlew javadocSite` (output in `build/docs/javadoc-site`).
+
 Shared library of the Amiga → Java ports by [Eloane Studio](https://studio.eloane.fr/en/): what
 every port used to rewrite on its own, written once.
 

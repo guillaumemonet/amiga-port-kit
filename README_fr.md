@@ -2,6 +2,9 @@
 
 *[English version](README.md)*
 
+Référence de l'API (javadoc de tous les modules) : [guillaumemonet.github.io/amiga-port-kit](https://guillaumemonet.github.io/amiga-port-kit/),
+régénérée par `./gradlew javadocSite` (résultat dans `build/docs/javadoc-site`).
+
 Bibliothèque commune des portages Amiga → Java d'[Eloane Studio](https://studio.eloane.fr/) : ce
 que chaque portage refaisait de son côté, écrit une fois.
 
