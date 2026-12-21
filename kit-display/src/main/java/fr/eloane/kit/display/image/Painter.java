@@ -112,6 +112,26 @@ public final class Painter {
         }
     }
 
+    /**
+     * Remplit l'ellipse inscrite dans le rectangle (x, y, w, h) de la couleur en cours : les pixels
+     * dont le centre est dans l'ellipse, comme Java2D sans lissage.
+     */
+    public void fillOval(int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        double rx = w / 2.0, ry = h / 2.0;
+        for (int row = 0; row < h; row++) {
+            double dy = (row + 0.5 - ry) / ry;
+            double half = rx * Math.sqrt(Math.max(0, 1 - dy * dy));
+            int from = (int) Math.ceil(rx - half - 0.5);
+            int to = (int) Math.floor(rx + half - 0.5);
+            if (to >= from) {
+                fillRect(x + from, y + row, to - from + 1, 1);
+            }
+        }
+    }
+
     /** Le contour d'un rectangle ({@code w + 1} × {@code h + 1} pixels, comme Java2D). */
     public void drawRect(int x, int y, int w, int h) {
         if (w < 0 || h < 0) {

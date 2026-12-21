@@ -24,6 +24,25 @@ class PainterTest {
     }
 
     @Test
+    void fillOval() {
+        Picture p = new Picture(10, 10, true);
+        Painter g = p.createGraphics();
+        g.setColor(0xffffffff);
+        g.fillOval(1, 1, 8, 8);
+        assertEquals(0xffffffff, p.getRGB(5, 5), "centre");
+        assertEquals(0xffffffff, p.getRGB(1, 5), "bord gauche");
+        assertEquals(0xffffffff, p.getRGB(8, 4), "bord droit");
+        assertEquals(0xff000000, p.getRGB(1, 1), "coin hors de l'ellipse");
+        assertEquals(0xff000000, p.getRGB(0, 5), "hors du rectangle");
+        int n = 0;
+        for (int y = 0; y < 10; y++) for (int x = 0; x < 10; x++) if (p.getRGB(x, y) == 0xffffffff) n++;
+        assertTrue(n > 44 && n < 56, "environ pi * 4 * 4 pixels : " + n);
+        g.setColor(0x80ff0000);
+        g.fillOval(0, 0, 2, 2);
+        assertNotEquals(0xffff0000, p.getRGB(0, 0), "couleur mélangée selon son alpha");
+    }
+
+    @Test
     void transparentImagesAndAlpha() {
         Picture dst = new Picture(4, 1, true);
         Picture src = new Picture(4, 1);
