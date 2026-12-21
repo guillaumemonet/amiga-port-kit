@@ -41,7 +41,7 @@ jamais monétisés.
 | `kit-display-desktop` | fenêtre du jeu : OpenGL, plein écran, rendus, clavier, manettes | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | activité de démarrage et « Options » Android | Android 8+ (API 26) |
 | `kit-display-android` | écran de jeu : OpenGL ES, rendus, pad tactile, manettes | Android 8+ (API 26) |
-| `kit-audio` | son : mélangeur, puce Paula (4 voies, filtre LED), lecteurs ProTracker et OctaMED, formats de modules compactés, sortie calée sur le jeu | Java 17, Android 8+ |
+| `kit-audio` | son : mélangeur, puce Paula (4 voies, filtre LED), lecteurs ProTracker, OctaMED et RJP1, formats de modules compactés, sortie calée sur le jeu | Java 17, Android 8+ |
 | `kit-audio-desktop` | sortie son desktop : OpenAL, Java Sound en secours | Java 17 (LWJGL 3) |
 | `kit-audio-android` | sortie son Android : AudioTrack (fréquence native, faible latence) | Android 8+ (API 26) |
 | `demo-android` | application de démonstration | Android |
@@ -368,7 +368,13 @@ calcul d'un pas.
   premières pistes), écrit d'après le format MMD public et le comportement relevé sur le lecteur
   d'origine, sans reprise de son code : minuterie CIA PAL, ordre de l'arpège, profondeurs du vibrato et du trémolo,
   maintien et extinction, volumes en hexadécimal ou en décimal.
-- Les deux lecteurs partagent `Replayer` : `start`, `stop`, `volume`, `fadeOut`, `loops`,
+- `Rjp1` (depuis 0.9.0) : lecteur RJP1 (format de Richard Joseph :
+  partition `.sng` et échantillons `.ins`, lus par `Rjp1Song`), écrit d'après la description de la
+  routine de lecture (et non d'après un autre lecteur) : un pas par image, enveloppes, tables de
+  vibrato et de trémolo, glissando 16.16, volumes de fondu par voie, note qui part une image après
+  son pas comme sur l'Amiga, et bruitages joués comme des motifs du morceau par un second jeu de
+  registres (`sound(voie, motif)`) pendant que la musique de la voie avance en silence.
+- Les lecteurs partagent `Replayer` : `start`, `stop`, `volume`, `fadeOut`, `loops`,
   `ledFilter`. Les voies sont partagées avec les bruitages du jeu comme sur l'Amiga :
   `effect(voie, ...)` prête une voie le temps d'un son, la musique la reprend à sa note suivante.
 - `fr.eloane.kit.audio.formats` (depuis 0.9.0) : modules compactés changés en modules ProTracker

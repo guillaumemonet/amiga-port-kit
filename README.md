@@ -40,7 +40,7 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
 | `kit-display-android` | game screen: OpenGL ES, renderings, touch pad, gamepads | Android 8+ (API 26) |
-| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker and OctaMED replayers, packed module formats, output in step with the game | Java 17, Android 8+ |
+| `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker, OctaMED and RJP1 replayers, packed module formats, output in step with the game | Java 17, Android 8+ |
 | `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
 | `kit-audio-android` | Android sound output: AudioTrack (native rate, low latency) | Android 8+ (API 26) |
 | `demo-android` | demo application | Android |
@@ -351,7 +351,13 @@ every second: target, queue, device latency, underruns, correction, rendering ti
 - `OctaMed` (since 0.9.0): MED/OctaMED replayer (MMD0 to MMD3, 8-bit samples, first four tracks),
   written from the public MMD format and the behaviour noted on the original replayer: PAL CIA
   timer, arpeggio order, vibrato and tremolo depths, hold/decay, hex or decimal volumes.
-- Both replayers share `Replayer`: `start`, `stop`, `volume`, `fadeOut`, `loops`, `ledFilter`. The
+- `Rjp1` (since 0.9.0): RJP1 replayer (Richard Joseph's format: `.sng`
+  score + `.ins` samples, read by `Rjp1Song`), written from a description of the replay routine
+  (not from another implementation): one step per frame, envelopes, vibrato and tremolo
+  tables, 16.16 glide, per-channel fade volumes, the note starting one frame after its step as on the
+  Amiga, and sound effects played as patterns of the song by a second set of registers
+  (`sound(channel, pattern)`) while the music of that channel goes on silently.
+- The replayers share `Replayer`: `start`, `stop`, `volume`, `fadeOut`, `loops`, `ledFilter`. The
   channels are shared with the game's sound effects as on the Amiga: `effect(channel, ...)` borrows a
   channel for one sound, the music takes it back at its next note.
 - `fr.eloane.kit.audio.formats` (since 0.9.0): packed modules turned into ProTracker modules
