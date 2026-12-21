@@ -126,6 +126,25 @@ class DataTest {
     }
 
     @Test
+    void sensiDisksMatchByFiles(@TempDir Path tmp) throws IOException {
+        // disquettes sans AmigaDOS : le critère files lit leur répertoire « Sensi disk »
+        Files.write(tmp.resolve("a.adf"), AdfBuilder.sensi("disk3", new byte[] {3}, "x.map", new byte[] {9}));
+        Files.write(tmp.resolve("b.adf"), AdfBuilder.sensi("prog", new byte[] {1}));
+        Files.write(tmp.resolve("c.adf"), AdfBuilder.sensi("disk2", new byte[] {2}));
+        PortConfig c = PortConfig.parse("""
+                { "game": "Demo", "data": { "disks": [
+                    { "id": "disk1", "label": "Disque 1", "files": ["PROG"] },
+                    { "id": "disk2", "label": "Disque 2", "files": ["disk2"] },
+                    { "id": "disk3", "label": "Disque 3", "files": ["disk3"] }
+                ] } }
+                """);
+        ScanResult r = new DiskScanner(c, DataDirs.of(tmp)).scan(Progress.NONE);
+        assertTrue(r.complete(), r.toString());
+        assertEquals("c.adf", r.disks().disk("disk2").orElseThrow().name());
+        assertFalse(DiskScanner.matches(Adf.of("d1", D1), c.data().disks().get(0)));
+    }
+
+    @Test
     void missingDisksAreReported(@TempDir Path tmp) throws IOException {
         Files.write(tmp.resolve("one.adf"), D1);
         Files.writeString(tmp.resolve("broken.adf"), "abîmé");

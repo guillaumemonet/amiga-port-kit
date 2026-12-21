@@ -2,6 +2,7 @@ package fr.eloane.kit.data;
 
 import fr.eloane.kit.adf.Adf;
 import fr.eloane.kit.adf.AdfImages;
+import fr.eloane.kit.adf.SensiDisk;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +23,8 @@ import java.util.stream.Stream;
  *
  * <ul>
  *   <li>Avec une liste {@code data.disks}, chaque image est comparée aux critères (sha256, volume,
- *       amorce, fichiers présents) ; la recherche s'arrête dès que toutes les disquettes sont
+ *       amorce, fichiers présents sur le volume AmigaDOS ou dans le répertoire d'une disquette
+ *       « Sensi disk », {@link SensiDisk}) ; la recherche s'arrête dès que toutes les disquettes sont
  *       trouvées.</li>
  *   <li>Sans liste, toutes les images valides du premier dossier qui en contient sont retenues,
  *       dans l'ordre des noms de fichiers.</li>
@@ -207,16 +209,27 @@ public final class DiskScanner {
         if (spec.bootId().isPresent() && !adf.bootId().startsWith(spec.bootId().get())) {
             return false;
         }
-        for (String f : spec.files()) {
-            try {
-                if (!adf.exists(f)) {
+        if (!spec.files().isEmpty()) {
+            Optional<SensiDisk> sensi = SensiDisk.of(adf);
+            for (String f : spec.files()) {
+                if (!exists(adf, sensi, f)) {
                     return false;
                 }
-            } catch (IOException e) {
-                return false;
             }
         }
         return true;
+    }
+
+    /** Fichier présent sur le volume AmigaDOS ou, à défaut, dans le répertoire « Sensi disk » ({@link SensiDisk}). */
+    private static boolean exists(Adf adf, Optional<SensiDisk> sensi, String file) {
+        try {
+            if (adf.hasFileSystem() && adf.exists(file)) {
+                return true;
+            }
+        } catch (IOException e) {
+            // volume illisible : on regarde le répertoire « Sensi disk »
+        }
+        return sensi.map(d -> d.exists(file)).orElse(false);
     }
 
     private static List<Path> candidates(Path dir, List<String> problems) {

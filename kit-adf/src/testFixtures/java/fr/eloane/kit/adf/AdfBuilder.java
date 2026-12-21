@@ -72,6 +72,46 @@ public final class AdfBuilder {
         return img;
     }
 
+    /**
+     * Disquette au format {@link SensiDisk} : répertoire {@code "Sensi disk"}
+     * au bloc 22, fichiers chaînés à partir de la piste 3 en sautant un secteur sur deux (comme sur
+     * les vraies disquettes). Les noms et contenus alternent : nom, données, nom, données…
+     */
+    public static byte[] sensi(Object... namesAndData) {
+        byte[] img = new byte[Adf.DD_SIZE];
+        byte[] magic = SensiDisk.MAGIC.getBytes(StandardCharsets.ISO_8859_1);
+        System.arraycopy(magic, 0, img, SensiDisk.DIRECTORY, magic.length);
+        int track = 3;
+        int sector = 0;
+        for (int i = 0; i < namesAndData.length; i += 2) {
+            int e = SensiDisk.DIRECTORY + 32 * (1 + i / 2);
+            byte[] name = ((String) namesAndData[i]).getBytes(StandardCharsets.ISO_8859_1);
+            byte[] data = (byte[]) namesAndData[i + 1];
+            System.arraycopy(name, 0, img, e, Math.min(15, name.length));
+            img[e + 26] = (byte) track;
+            img[e + 27] = (byte) sector;
+            for (int k = 0; k < 4; k++) {
+                img[e + 28 + k] = (byte) (data.length >>> (24 - 8 * k));
+            }
+            for (int done = 0; done < data.length; ) {
+                int o = (track * 11 + sector) * B;
+                int n = Math.min(B - 2, data.length - done);
+                System.arraycopy(data, done, img, o, n);
+                done += n;
+                sector += 2;
+                if (sector >= 11) {
+                    sector -= 11;
+                    track++;
+                }
+                img[o + B - 2] = (byte) track;
+                img[o + B - 1] = (byte) sector;
+            }
+            track++;
+            sector = 0;
+        }
+        return img;
+    }
+
     /** Crée un répertoire (et ses parents). */
     public AdfBuilder dir(String path) {
         mkdirs(Adf.pathOf(path));

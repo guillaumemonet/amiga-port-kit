@@ -54,7 +54,7 @@
               },
               "volume": { "type": "string", "description": "Nom du volume AmigaDOS." },
               "bootId": { "type": "string", "maxLength": 4, "description": "Début de l'amorce (DOS, CYT2…)." },
-              "files": { "type": "array", "items": { "type": "string" }, "description": "Fichiers qui doivent exister sur le volume." },
+              "files": { "type": "array", "items": { "type": "string" }, "description": "Fichiers qui doivent exister sur le volume AmigaDOS ou, sur une disquette « Sensi disk » (sans AmigaDOS), dans son répertoire." },
               "optional": { "type": "boolean", "default": false }
             },
             "additionalProperties": false
