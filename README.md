@@ -58,12 +58,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.10.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.1")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.1")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.10.1")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.1")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.1")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.1"))            // synthetic ADFs
 }
 ```
 
@@ -348,7 +348,7 @@ every second: target, queue, device latency, underruns, correction, rendering ti
   gain (smoothed), channels 0+3 left and 1+2 right with a configurable `crossfeed`, nearest or
   linear reading, A500 "LED" filter. `Ticker`s (a module replayer, a game's sound routine) run during
   the rendering, to the sample. `channel(c).pan(-1..1)` places a channel anywhere (since 0.9.0).
-- `ProTracker`: PT2.3 replayer (every effect and its quirks, CIA tempo, E0x drives the LED filter)
+- `ProTracker`: PT2.3 replayer, adapted from pt2-clone (BSD-3, see [THIRD-PARTY.md](THIRD-PARTY.md)) (every effect and its quirks, CIA tempo, E0x drives the LED filter)
   on a `Paula`, `Module` reading the MOD files. `vblank(true)`: PT 1.x replayer called once per
   frame (every Fxx is a speed).
 - `OctaMed` (since 0.9.0): MED/OctaMED replayer (MMD0 to MMD3, 8-bit samples, first four tracks),
@@ -395,7 +395,7 @@ speaker.close();
 ## Depackers (`kit-amiga`)
 
 The games' packing formats, in pure Java, checked byte for byte against the ports' former
-decoders on their real disks. Full reference (formats, signatures, games, calls, pitfalls, tests),
+decoders on their real disks. Full reference (formats, signatures, calls, pitfalls, tests),
 in French: [docs/depack.md](docs/depack.md).
 
 ```java
@@ -484,4 +484,8 @@ To compare the depackers with the former decoders on the local corpus (never com
 ## License
 
 [MIT](LICENSE). Classes adapted from other projects are listed, with their notices, in
-[THIRD-PARTY.md](THIRD-PARTY.md).
+[THIRD-PARTY.md](THIRD-PARTY.md). The Eloane Studio name and logo are not covered: see
+[branding/LICENSE.md](branding/LICENSE.md).
+
+Amiga, Workbench, CD32 and the other names quoted are trademarks of their respective owners; this
+project is not affiliated with them.

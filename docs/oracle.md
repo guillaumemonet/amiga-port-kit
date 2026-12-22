@@ -7,7 +7,7 @@ donnée de jeu ni Kickstart.
 
 ```kotlin
 // dans un jeu de sources à part (par exemple src/oracle), jamais dans implementation
-"oracleImplementation"("fr.eloane.kit:kit-oracle:0.10.0")
+"oracleImplementation"("fr.eloane.kit:kit-oracle:0.10.1")
 ```
 
 ## Emploi

@@ -4,11 +4,11 @@ Page de référence pour qui doit lire des données compactées d'un jeu Amiga d
 ou IA. Tous les décodeurs sont en Java pur, sans dépendance, dans
 `kit-amiga/src/main/java/fr/eloane/kit/amiga/pack/` ; chaque classe documente son format en tête
 (Javadoc). Ils remplacent les copies qui existaient dans les portages : chacun a été vérifié octet
-pour octet contre l'ancien décodeur du jeu, sur les vraies disquettes (voir « Non-régression »).
+pour octet contre l'ancien décodeur du portage, sur de vraies disquettes (voir « Non-régression »).
 
 ```kotlin
-implementation("fr.eloane.kit:kit-amiga:0.10.0")
-testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.10.0"))   // PackFixtures : compresseurs de test
+implementation("fr.eloane.kit:kit-amiga:0.10.1")
+testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.10.1"))   // PackFixtures : compresseurs de test
 ```
 
 ## Règles d'emploi
@@ -51,7 +51,7 @@ testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.10.0"))   // PackFixt
 ## Familles à connaître avant d'écrire un nouveau décodeur
 
 Avant d'écrire un « décompresseur maison » pour un nouveau jeu, comparer d'abord aux familles
-ci-dessous : la plupart des formats « inconnus » des portages étaient l'un d'eux sous un autre nom.
+ci-dessous : la plupart des formats « inconnus » sont l'un d'eux sous un autre en-tête.
 
 - **=SB= est exactement LHA `-lh6-`** (fenêtre 32 Ko, 16 classes de distance), précédé de
   12 octets (`=SB=`, taille dépackée, taille packée). Un seul décodeur `Lzh` sert donc `SbPack` et
@@ -77,12 +77,11 @@ en clarté. La mise en commun se fait au niveau du format.
 - **PowerPacker** : flux lu à rebours par mots longs, LSB d'abord ; le dernier mot long donne la
   taille (24 bits) et les bits à sauter (8 bits).
 - **Imploder** : les 12 premiers octets du flux sont rangés après lui (ordre particulier, voir
-  Javadoc) ; une longueur d'octet 0 vaut 256 comme dans le 68k ; le flux doit être consommé en
+  Javadoc) ; une longueur d'octet 0 vaut 256 ; le flux doit être consommé en
   entier, ce qui écarte les faux positifs.
-- **Crunch-Mania** : la lecture anticipée remonte jusque dans l'en-tête (les octets réels sont lus,
-  pas des zéros) ; les distances sont non signées ; en `CrM2`, le compteur de bits doit finir à 0.
-- **StoneCracker** : le flux est lu à rebours depuis les trois mots de fin ; une copie fait
-  `longueur + 2` octets ; les exécutables packés n'ont **pas** de `HUNK_END` entre leurs hunks,
+- **Crunch-Mania** : en `CrM!`, le bit 1 annonce un littéral et le bit 0 une copie (et non
+  l'inverse) ; les distances sont non signées.
+- **StoneCracker** : le flux est lu à rebours depuis les trois mots de fin ; les exécutables packés n'ont **pas** de `HUNK_END` entre leurs hunks,
   d'où la tolérance de `HunkFile` (un nouveau bloc de données ou la fin du fichier clôt le hunk).
 - **ByteKiller** : flux à rebours par mots longs, bit marqueur dans le premier mot lu ;
   la somme de contrôle (XOR des mots) n'existe que dans la version à en-tête.
@@ -107,7 +106,8 @@ Deux niveaux de tests, tous deux dans `kit-amiga` (et `kit-adf` pour LHA) :
 2. **Sur les vrais fichiers, à la demande** : un corpus local (`ports/depack-corpus`, jamais
    versionné : il contient des données dérivées des jeux) où chaque bloc packé trouvé sur les
    disquettes des portages est rangé avec le SHA-256 de ce qu'en tiraient les **anciens**
-   décodeurs des portages (vote à la majorité ; CRC pour RNC).
+   décodeurs des portages (vote à la majorité ; CRC pour RNC). Seule exception : le bloc `CrM!`,
+   que ces décodeurs ne savaient pas lire, a pour référence la sortie du kit.
 
    ```
    ./gradlew :kit-amiga:test :kit-adf:test -Dkit.depack.corpus=<ports>/depack-corpus
@@ -145,7 +145,8 @@ Deux niveaux de tests, tous deux dans `kit-amiga` (et `kit-adf` pour LHA) :
 ## Ajouter un format
 
 1. Une classe dans `fr.eloane.kit.amiga.pack` : Javadoc d'en-tête avec le format complet (en-tête,
-   sens et ordre des bits, codes), les jeux qui l'emploient, et la provenance (source 68k).
+   sens et ordre des bits, codes), et la provenance (description du format, ou
+   projet sous licence libre, alors cité dans `THIRD-PARTY.md`) ; jamais de traduction du code d'un jeu.
 2. `is…`/`MAGIC` si le format a une signature, et l'ajouter à `Depack.Format` et `Depack.detect`.
 3. Toute erreur en `DepackException` ; la taille annoncée passe par `DepackException.size`.
 4. Si possible, un compresseur de test dans `PackFixtures` et une ligne dans `PackTest`.

@@ -61,12 +61,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.10.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.0")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.1")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.1")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.10.1")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.1")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.1")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.1"))            // ADF synthétiques
 }
 ```
 
@@ -364,7 +364,7 @@ calcul d'un pas.
   lecture bloquée ou linéaire, filtre « LED » de l'A500. Des `Ticker`s (lecteur de module, routine
   de sons d'un jeu) tournent pendant le rendu, à l'échantillon près. `channel(c).pan(-1..1)` place
   une voie où l'on veut (depuis 0.9.0).
-- `ProTracker` : lecteur PT2.3 (tous les effets et leurs défauts, tempo CIA, E0x commande le filtre
+- `ProTracker` : lecteur PT2.3, adapté de pt2-clone (BSD-3, voir [THIRD-PARTY.md](THIRD-PARTY.md)) (tous les effets et leurs défauts, tempo CIA, E0x commande le filtre
   LED) sur une `Paula`, `Module` pour lire les fichiers MOD. `vblank(true)` : lecteur PT 1.x appelé
   à chaque image (tout Fxx est une vitesse).
 - `OctaMed` (depuis 0.9.0) : lecteur MED/OctaMED (MMD0 à MMD3, échantillons 8 bits, quatre
@@ -413,7 +413,7 @@ speaker.close();
 ## Dépackers (`kit-amiga`)
 
 Les formats de compactage des jeux, en Java pur, vérifiés octet pour octet contre les anciens
-décodeurs des portages sur leurs vraies disquettes. Référence complète (formats, signatures, jeux,
+décodeurs des portages sur leurs vraies disquettes. Référence complète (formats, signatures,
 appels, pièges, tests) : [docs/depack.md](docs/depack.md).
 
 ```java
@@ -504,4 +504,8 @@ Pour comparer les dépackers aux anciens décodeurs sur le corpus local (jamais 
 ## Licence
 
 [MIT](LICENSE). Les classes adaptées d'autres projets sont citées, avec leurs mentions, dans
-[THIRD-PARTY.md](THIRD-PARTY.md).
+[THIRD-PARTY.md](THIRD-PARTY.md). Le nom et le logo d'Eloane Studio ne sont pas couverts : voir
+[branding/LICENSE.md](branding/LICENSE.md).
+
+Amiga, Workbench, CD32 et les autres noms cités sont des marques de leurs titulaires respectifs ; ce
+projet ne leur est pas affilié.
