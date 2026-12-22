@@ -15,16 +15,18 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Lecture des fichiers qui contiennent des disquettes : {@code .adf}, {@code .adz} / {@code .adf.gz}
- * (ADF compressé gzip) et {@code .zip} (une ou plusieurs disquettes). Le format est reconnu au
- * contenu, pas à l'extension.
+ * (ADF compressé gzip), {@code .ipf} (image SPS, décodée en ADF par {@link IpfImage}) et
+ * {@code .zip} (une ou plusieurs disquettes). Le format est reconnu au contenu, pas à l'extension.
  */
 public final class AdfImages {
 
     /** Extensions examinées lors d'une recherche de disquettes. */
-    public static final List<String> EXTENSIONS = List.of(".adf", ".adz", ".gz", ".zip");
+    public static final List<String> EXTENSIONS = List.of(".adf", ".adz", ".gz", ".zip", ".ipf");
 
     /** Garde-fou contre les archives piégées : aucune disquette ne dépasse 2 Mo décompressée. */
     private static final int MAX_IMAGE = Adf.HD_SIZE + 64 * 1024;
+    /** Une image IPF garde le flux MFM et ses blancs : plus grosse qu'un ADF (environ 1 Mo en DD). */
+    private static final int MAX_IPF = 8 * 1024 * 1024;
     private static final int MAX_ZIP_ENTRIES = 256;
 
     private AdfImages() {
@@ -76,9 +78,12 @@ public final class AdfImages {
                     if (e.isDirectory() || shortName.isEmpty() || !isCandidateName(sanitize(shortName))) {
                         continue;
                     }
-                    out.addAll(decode(shortName, readLimited(zip, MAX_IMAGE, entryName), depth + 1));
+                    int max = shortName.toLowerCase(Locale.ROOT).endsWith(".ipf") ? MAX_IPF : MAX_IMAGE;
+                    out.addAll(decode(shortName, readLimited(zip, max, entryName), depth + 1));
                 }
             }
+        } else if (IpfImage.isIpf(data)) {
+            out.add(IpfImage.decodeToAdf(name, data));
         } else {
             out.add(Adf.of(name, data));
         }

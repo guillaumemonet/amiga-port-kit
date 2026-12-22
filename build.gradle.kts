@@ -67,9 +67,10 @@ configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"
         useJUnitPlatform()
         systemProperty("java.awt.headless", System.getProperty("java.awt.headless", "true"))
         // vraie archive LHA pour LhaArchiveTest : -Dkit.lha=<archive.lha> -Dkit.lha.data=<dossier extrait>
+        // vraie image IPF pour IpfImageTest : -Dkit.ipf=<image.ipf> -Dkit.ipf.sha256=<empreinte de l'ADF décodé>
         // vraie image de CD pour IsoImageTest : -Dkit.iso=<image.iso|.bin> -Dkit.iso.data=<dossier extrait>
         // corpus de vrais fichiers packés (jamais versionné), voir docs/depack.md : -Dkit.depack.corpus=<dossier>
-        for (k in listOf("kit.lha", "kit.lha.data", "kit.iso", "kit.iso.data", "kit.depack.corpus")) {
+        for (k in listOf("kit.lha", "kit.lha.data", "kit.iso", "kit.iso.data", "kit.ipf", "kit.ipf.sha256", "kit.depack.corpus")) {
             System.getProperty(k)?.let { systemProperty(k, it) }
         }
     }

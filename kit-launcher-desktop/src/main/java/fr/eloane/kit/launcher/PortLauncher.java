@@ -364,12 +364,12 @@ public final class PortLauncher {
                     // plusieurs éditions : disquettes, archives et images de CD (le .cue est ignoré à l'import)
                     fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
                     fc.setFileFilter(new FileNameExtensionFilter(Theme.text("editions.chooser"),
-                            "adf", "adz", "gz", "zip", "lha", "lzh", "iso", "bin", "cue"));
+                            "adf", "adz", "gz", "zip", "ipf", "lha", "lzh", "iso", "bin", "cue"));
                 } else if (files) {
                     fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
                     fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "lha", "lzh", "zip", "iso", "bin", "cue"));
                 } else {
-                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "adf", "adz", "gz", "zip"));
+                    fc.setFileFilter(new FileNameExtensionFilter(Theme.text("chooser"), "adf", "adz", "gz", "zip", "ipf"));
                 }
                 if (fc.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
                     out.set(List.of(fc.getSelectedFiles()).stream().map(File::toPath).toList());

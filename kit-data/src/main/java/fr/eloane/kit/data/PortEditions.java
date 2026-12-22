@@ -223,8 +223,8 @@ public final class PortEditions {
         if (tried.isEmpty()) {
             String what = directory ? "dossier : seules les éditions au format \"files\" en acceptent un"
                     : all.stream().anyMatch(c -> c.data().usesFiles())
-                    ? "ni disquette (.adf, .adz, .zip), ni archive (.lha, .zip), ni image de CD (.iso, .bin)"
-                    : "pas une image de disquette (.adf, .adz, .zip)";
+                    ? "ni disquette (.adf, .adz, .ipf, .zip), ni archive (.lha, .zip), ni image de CD (.iso, .bin)"
+                    : "pas une image de disquette (.adf, .adz, .ipf, .zip)";
             return new DiskImporter.Result(List.of(), 0, List.of(name + " : " + what));
         }
         List<String> problems = null;

@@ -9,7 +9,7 @@
     <string name="kit_missing_list">Manquant : %1$s</string>
     <!-- autre édition acceptée (PortEditions) : nom de l'édition, ce qu'il faut importer -->
     <string name="kit_other_edition">Accepté aussi : %1$s (%2$s)</string>
-    <string name="kit_edition_disks">images de disquettes .adf, .adz ou .zip</string>
+    <string name="kit_edition_disks">images de disquettes .adf, .adz, .ipf ou .zip</string>
     <string name="kit_edition_files">image de CD .iso ou .bin avec son .cue, ou archive .lha ou .zip</string>
     <string name="kit_missing_none">Aucune disquette du jeu n\'a été trouvée.</string>
     <string name="kit_import">Importer des fichiers…</string>
