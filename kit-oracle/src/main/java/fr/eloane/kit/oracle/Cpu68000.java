@@ -80,6 +80,8 @@ public final class Cpu68000 {
     private int ir;
     private boolean exceptionInStep;
     private Runnable resetListener;
+    /** Accès de données mal alignés permis (comme le 68020 de l'A1200), voir {@link #setMisalignedData}. */
+    private boolean misalignedData;
 
     public Cpu68000(Bus bus) {
         this.bus = bus;
@@ -437,6 +439,16 @@ public final class Cpu68000 {
         return false;
     }
 
+    /**
+     * Accès de données mot et long à une adresse impaire : erreur d'adresse sur un 68000 (par
+     * défaut), permis sur le 68020 de l'A1200, qui les découpe en accès octet. Des jeux AGA en
+     * dépendent sans le savoir. Les
+     * lectures d'instruction à une adresse impaire restent une erreur d'adresse.
+     */
+    public void setMisalignedData(boolean allowed) {
+        misalignedData = allowed;
+    }
+
     // =====================================================================================
     // Accès mémoire
     // =====================================================================================
@@ -447,6 +459,9 @@ public final class Cpu68000 {
 
     private int read16(int address) {
         if ((address & 1) != 0) {
+            if (misalignedData) {
+                return read8(address) << 8 | read8(address + 1);
+            }
             throw new AddressError(address, true, false);
         }
         return bus.read16(address & ADDR_MASK) & 0xFFFF;
@@ -454,6 +469,9 @@ public final class Cpu68000 {
 
     private int read32(int address) {
         if ((address & 1) != 0) {
+            if (misalignedData) {
+                return read8(address) << 24 | read8(address + 1) << 16 | read8(address + 2) << 8 | read8(address + 3);
+            }
             throw new AddressError(address, true, false);
         }
         return bus.read32(address & ADDR_MASK);
@@ -465,6 +483,11 @@ public final class Cpu68000 {
 
     private void write16(int address, int value) {
         if ((address & 1) != 0) {
+            if (misalignedData) {
+                write8(address, value >> 8);
+                write8(address + 1, value);
+                return;
+            }
             throw new AddressError(address, false, false);
         }
         bus.write16(address & ADDR_MASK, value & 0xFFFF);
@@ -472,6 +495,11 @@ public final class Cpu68000 {
 
     private void write32(int address, int value) {
         if ((address & 1) != 0) {
+            if (misalignedData) {
+                write16(address, value >>> 16);
+                write16(address + 2, value);
+                return;
+            }
             throw new AddressError(address, false, false);
         }
         bus.write32(address & ADDR_MASK, value);

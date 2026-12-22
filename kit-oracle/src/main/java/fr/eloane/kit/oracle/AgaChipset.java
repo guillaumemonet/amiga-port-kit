@@ -340,7 +340,9 @@ public final class AgaChipset implements Chipset {
             spriteDma((cycle - 0x17) >> 2);
         }
         if ((cycle & 1) == 0 && (dmacon & 0x280) == 0x280) {
-            copper.cycle(this, line, cycle, slot == 0);
+            // le dernier cycle de la ligne ($E2, pair comme le cycle 0 qui suit : la ligne a 227
+            // cycles) n'est pas pour la copper, comme dans WinUAE
+            copper.cycle(this, line, cycle, slot == 0 && cycle != CYCLES_PER_LINE - 1);
         }
         if (blitBusy) {
             updateBlitter();

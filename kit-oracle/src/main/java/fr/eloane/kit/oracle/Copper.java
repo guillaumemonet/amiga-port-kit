@@ -12,6 +12,10 @@ package fr.eloane.kit.oracle;
  *     est vrai au cycle {@code h}, la lecture suivante a lieu au premier créneau libre
  *     {@code ≥ h + 2} ;</li>
  * <li>SKIP : comparaison au cycle du second mot ; si vraie, l'instruction suivante est sautée.</li>
+ * <li>COPJMP1/2 écrit par la copper elle-même : deux créneaux perdus avant la première lecture à
+ *     la nouvelle adresse (comme WinUAE : lecture factice puis attente). Sans eux, une
+ *     liste qui change les pointeurs de sprites juste après le saut le ferait avant la lecture du
+ *     sprite 2 sur la même ligne, et ce sprite ne serait jamais affiché.</li>
  * </ul>
  * Comparaison : V7-V0 (V7 jamais masqué) puis H8-H2 (bit 0 ignoré), avec les masques VE/HE ; BFD
  * (bit 15 du second mot) à 0 attend en plus la fin du blitter. Sans CDANG, un MOVE vers un
@@ -23,6 +27,8 @@ final class Copper {
     static final int FETCH2 = 1;
     static final int WAIT = 2;
     static final int STOPPED = 3;
+    static final int JUMP_DELAY1 = 4;
+    static final int JUMP_DELAY2 = 5;
 
     int lc1;
     int lc2;
@@ -63,6 +69,9 @@ final class Copper {
                         } else {
                             state = FETCH1;
                             cs.write(reg, ir2);
+                            if (reg == 0x088 || reg == 0x08A) {
+                                state = JUMP_DELAY1;
+                            }
                         }
                     } else if ((ir2 & 1) == 0) {
                         state = WAIT;
@@ -72,6 +81,16 @@ final class Copper {
                             pc = (pc + 4) & 0x1FFFFE;
                         }
                     }
+                }
+            }
+            case JUMP_DELAY1 -> {
+                if (slotFree) {
+                    state = JUMP_DELAY2;
+                }
+            }
+            case JUMP_DELAY2 -> {
+                if (slotFree) {
+                    state = FETCH1;
                 }
             }
             default -> {
