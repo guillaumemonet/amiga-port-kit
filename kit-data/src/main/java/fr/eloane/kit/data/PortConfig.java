@@ -33,8 +33,8 @@ import java.util.stream.Collectors;
  *     "format": "ADF",                             // "ADF" ou "none" (jeu sans disquette)
  *     "localImport": true,
  *     "disks": [                                   // facultatif : sans liste, tout ADF valide convient
- *       { "id": "disk1", "label": "Disque 1", "sha256": ["…"], "volume": "GS1",
- *         "bootId": "DOS", "files": ["c/gs"], "optional": false }
+ *       { "id": "disk1", "label": "Disque 1", "sha256": ["…"], "volume": "DEMO1",
+ *         "bootId": "DOS", "files": ["c/demo"], "optional": false }
  *     ],
  *     "download": { "enabled": true, "url": "https://…", "type": "external",
  *                   "description": "Original Amiga game files",

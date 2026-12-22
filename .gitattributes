@@ -1,0 +1,6 @@
+# Tout le texte en LF, dans le dépôt comme dans le dossier de travail, quel que soit core.autocrlf.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.webp binary
+*.png binary
+*.jar binary
