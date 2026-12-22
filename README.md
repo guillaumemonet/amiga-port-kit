@@ -10,7 +10,7 @@ every port used to rewrite on its own, written once.
 
 - **Disk reading**: ADF images (DD and HD), AmigaDOS OFS/FFS with international and directory
   cache modes, subdirectories, links, raw sector and track access for games with a custom loader,
-  `.adz` and `.zip` archives.
+  `.adz` and `.zip` archives, **IPF** images (SPS) decoded to ADF, "Sensi disk" disks (no AmigaDOS).
 - **LHA archives** (`-lh0-`, `-lh5-`, CRC checked) for games published as a hard-disk
   installation, as on Aminet (`"files"` format).
 - **CD-ROM images** (ISO 9660, Rock Ridge names): `.iso`, or the raw `.bin` track of a bin/cue
@@ -43,6 +43,7 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker, OctaMED and RJP1 replayers, packed module formats, output in step with the game | Java 17, Android 8+ |
 | `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
 | `kit-audio-android` | Android sound output: AudioTrack (native rate, low latency) | Android 8+ (API 26) |
+| `kit-oracle` | port checking, never shipped in a game: a virtual Amiga (68000, CIA, AGA chipset) running the original code to compare pictures (see [`docs/oracle.md`](docs/oracle.md)) | Java 17 |
 | `demo-android` | demo application | Android |
 
 ## Using it in a port
@@ -57,12 +58,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.9.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.9.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.9.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.9.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.9.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.9.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.10.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.0"))            // synthetic ADFs
 }
 ```
 
@@ -147,7 +148,7 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
 - `download.files` (optional): files the launcher downloads itself when the player presses
   "Download" (never without their consent), **only if `license` is `freeware` or `permission`**;
   otherwise only the page is offered. For a commercial game, stick to import and, if needed, a page
-  with information or a legal purchase. They are `.adf`, `.adz` or `.zip` disk files (or archives
+  with information or a legal purchase. They are `.adf`, `.adz`, `.ipf` or `.zip` disk files (or archives
   for the `"files"` format); redirects are followed, the downloaded file's `sha256` is checked if
   given, then the result is imported and identified like a manual import. The "Download" button
   then replaces the page button.
@@ -290,7 +291,9 @@ button, like a key; `w.mouse()` gives the buttons, the pointer in the game's pic
 (`inside()`, `x()`, `y()`, whatever the rendering and the scaling) and the relative motion
 (`takeMotion()`, `takeWheel()`, readable from the game's thread); `w.grabMouse(true)` captures the
 mouse at the first click (hidden pointer, raw motion, for aiming in 3D games; that click does not
-reach the game) until the window loses the focus (Alt+Tab) or `releaseMouse()`. On Android
+reach the game) until the window loses the focus (Alt+Tab) or `releaseMouse()`;
+`w.motionScale()` (since 0.10.0) converts that motion to picture pixels, for a pointer drawn by the
+game. On Android
 (since 0.7.0), `screen.mouse()` gives the touches on the game's picture as the same `Mouse`: the
 position in picture pixels, `LEFT` held while the finger is down, its drags as relative motion.
 
@@ -349,9 +352,9 @@ every second: target, queue, device latency, underruns, correction, rendering ti
   on a `Paula`, `Module` reading the MOD files. `vblank(true)`: PT 1.x replayer called once per
   frame (every Fxx is a speed).
 - `OctaMed` (since 0.9.0): MED/OctaMED replayer (MMD0 to MMD3, 8-bit samples, first four tracks),
-  written from the public MMD format and the behaviour noted on the original replayer: PAL CIA
-  timer, arpeggio order, vibrato and tremolo depths, hold/decay, hex or decimal volumes.
-- `Rjp1` (since 0.9.0): RJP1 replayer (Richard Joseph's format: `.sng`
+  written from the public MMD format and the behaviour noted on the original replayer, without
+  reusing its code: PAL CIA timer, arpeggio order, vibrato and tremolo depths, hold/decay, hex or decimal volumes.
+- `Rjp1` (since 0.10.0): RJP1 replayer (Richard Joseph's format: `.sng`
   score + `.ins` samples, read by `Rjp1Song`), written from a description of the replay routine
   (not from another implementation): one step per frame, envelopes, vibrato and tremolo
   tables, 16.16 glide, per-channel fade volumes, the note starting one frame after its step as on the

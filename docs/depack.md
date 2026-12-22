@@ -7,8 +7,8 @@ ou IA. Tous les décodeurs sont en Java pur, sans dépendance, dans
 pour octet contre l'ancien décodeur du jeu, sur les vraies disquettes (voir « Non-régression »).
 
 ```kotlin
-implementation("fr.eloane.kit:kit-amiga:0.9.0")
-testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.9.0"))   // PackFixtures : compresseurs de test
+implementation("fr.eloane.kit:kit-amiga:0.10.0")
+testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.10.0"))   // PackFixtures : compresseurs de test
 ```
 
 ## Règles d'emploi

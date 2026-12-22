@@ -10,7 +10,8 @@ que chaque portage refaisait de son côté, écrit une fois.
 
 - **Lecture des disquettes** : images ADF (DD et HD), AmigaDOS OFS/FFS avec modes international
   et cache de répertoires, sous-répertoires, liens, accès brut aux secteurs et aux pistes pour les
-  jeux à chargeur maison, archives `.adz` et `.zip`.
+  jeux à chargeur maison, archives `.adz` et `.zip`, images **IPF** (SPS) décodées en
+  ADF, disquettes « Sensi disk » (sans AmigaDOS).
 - **Archives LHA** (`-lh0-`, `-lh5-`, CRC vérifiés) pour les jeux publiés en installation sur
   disque dur, comme sur Aminet (format `"files"`).
 - **Images de CD-ROM** (ISO 9660, noms Rock Ridge) : `.iso`, ou piste brute `.bin` d'un couple
@@ -44,6 +45,7 @@ jamais monétisés.
 | `kit-audio` | son : mélangeur, puce Paula (4 voies, filtre LED), lecteurs ProTracker, OctaMED et RJP1, formats de modules compactés, sortie calée sur le jeu | Java 17, Android 8+ |
 | `kit-audio-desktop` | sortie son desktop : OpenAL, Java Sound en secours | Java 17 (LWJGL 3) |
 | `kit-audio-android` | sortie son Android : AudioTrack (fréquence native, faible latence) | Android 8+ (API 26) |
+| `kit-oracle` | vérification des portages, jamais livré dans un jeu : un Amiga virtuel (68000, CIA, chipset AGA) qui fait tourner le code d'origine pour comparer les images (voir [`docs/oracle.md`](docs/oracle.md)) | Java 17 |
 | `demo-android` | application de démonstration | Android |
 
 ## Utilisation dans un portage
@@ -59,12 +61,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.9.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.9.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.9.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.9.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.9.0")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.9.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.10.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.0")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.0"))            // ADF synthétiques
 }
 ```
 
@@ -152,7 +154,7 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
 - `download.files` (facultatif) : fichiers que le lanceur télécharge lui-même quand le joueur appuie
   sur « Télécharger » (jamais sans son accord), **seulement si `license` vaut `freeware` ou
   `permission`** ; sinon seule la page est proposée. Pour un jeu commercial, s'en tenir à l'import
-  et, au besoin, à une page d'information ou d'achat légal. Ce sont des `.adf`, `.adz` ou `.zip` de disquettes
+  et, au besoin, à une page d'information ou d'achat légal. Ce sont des `.adf`, `.adz`, `.ipf` ou `.zip` de disquettes
   (ou des archives pour le format `"files"`) ;
   les redirections sont suivies, le `sha256` du fichier téléchargé est vérifié s'il est donné, puis
   les disquettes obtenues sont importées et identifiées comme un import manuel. Le bouton
@@ -302,7 +304,8 @@ pixels de l'image du jeu (`inside()`, `x()`, `y()`, quels que soient le rendu et
 et le déplacement relatif (`takeMotion()`, `takeWheel()`, lisibles depuis le fil du jeu) ;
 `w.grabMouse(true)` capture la souris au premier clic (pointeur caché, mouvement brut, pour viser
 dans les jeux en 3D ; ce clic-là ne va pas au jeu) jusqu'à la perte du focus (Alt+Tab) ou
-`releaseMouse()`. Sur Android (depuis 0.7.0), `screen.mouse()` donne les touchers sur l'image du
+`releaseMouse()` ; `w.motionScale()` (depuis 0.10.0) convertit ce déplacement en pixels de
+l'image, pour un pointeur dessiné par le jeu. Sur Android (depuis 0.7.0), `screen.mouse()` donne les touchers sur l'image du
 jeu comme la même `Mouse` : la position en pixels de l'image, `LEFT` tenu tant que le doigt est
 posé, ses glissés en déplacement relatif.
 
@@ -368,7 +371,7 @@ calcul d'un pas.
   premières pistes), écrit d'après le format MMD public et le comportement relevé sur le lecteur
   d'origine, sans reprise de son code : minuterie CIA PAL, ordre de l'arpège, profondeurs du vibrato et du trémolo,
   maintien et extinction, volumes en hexadécimal ou en décimal.
-- `Rjp1` (depuis 0.9.0) : lecteur RJP1 (format de Richard Joseph :
+- `Rjp1` (depuis 0.10.0) : lecteur RJP1 (format de Richard Joseph :
   partition `.sng` et échantillons `.ins`, lus par `Rjp1Song`), écrit d'après la description de la
   routine de lecture (et non d'après un autre lecteur) : un pas par image, enveloppes, tables de
   vibrato et de trémolo, glissando 16.16, volumes de fondu par voie, note qui part une image après
