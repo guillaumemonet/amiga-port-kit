@@ -21,7 +21,8 @@ import java.util.Arrays;
  * </ul>
  *
  * <h2>DMA des plans</h2>
- * Séquence des créneaux reprise de WinUAE : une unité de {@code 8 >> résolution} cycles (×2 en
+ * Séquence des créneaux du matériel, celle que suit aussi WinUAE (aucun code n'en est repris) : une
+ * unité de {@code 8 >> résolution} cycles (×2 en
  * FMODE 2×, ×4 en 4×), les lectures des plans 8,4,6,2,7,3,5,1 (ou 4,2,3,1 / 2,1) dans ses premiers
  * cycles ; les unités partent de DDFSTRT (masqué $FC, au moins $18) et leur nombre vaut
  * {@code ⌈(DDFSTOP − DDFSTRT) / unité⌉ + 1} (DDFSTOP borné à $D8). Les modulos BPL1MOD (plans

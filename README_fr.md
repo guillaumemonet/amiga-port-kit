@@ -500,3 +500,8 @@ LHA sur une vraie archive : `./gradlew :kit-adf:test -Dkit.lha=<archive.lha> -Dk
 le lecteur de CD sur une vraie image : `-Dkit.iso=<image.bin> -Dkit.iso.data=<dossier extrait>`.
 Pour comparer les dépackers aux anciens décodeurs sur le corpus local (jamais versionné) :
 `./gradlew :kit-amiga:test :kit-adf:test -Dkit.depack.corpus=<dossier>` (voir [docs/depack.md](docs/depack.md)).
+
+## Licence
+
+[MIT](LICENSE). Les classes adaptées d'autres projets sont citées, avec leurs mentions, dans
+[THIRD-PARTY.md](THIRD-PARTY.md).

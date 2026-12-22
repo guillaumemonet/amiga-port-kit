@@ -480,3 +480,8 @@ synthetic OFS/FFS ADFs and LHA archives, `IsoFixtures` synthetic CD images. To c
 against a real image: `-Dkit.iso=<image.bin> -Dkit.iso.data=<extracted folder>`.
 To compare the depackers with the former decoders on the local corpus (never committed):
 `./gradlew :kit-amiga:test :kit-adf:test -Dkit.depack.corpus=<folder>` (see [docs/depack.md](docs/depack.md)).
+
+## License
+
+[MIT](LICENSE). Classes adapted from other projects are listed, with their notices, in
+[THIRD-PARTY.md](THIRD-PARTY.md).

@@ -50,6 +50,12 @@ configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"
         options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-serial"))
     }
 
+    // Licence et mentions des auteurs tiers dans chaque jar (exigées avec les binaires).
+    // Un dossier par module : au même chemin, les jars se heurteraient dans un APK.
+    tasks.withType<Jar>().configureEach {
+        from(rootProject.files("LICENSE", "THIRD-PARTY.md")) { into("META-INF/licenses/${project.name}") }
+    }
+
     tasks.withType<Javadoc>().configureEach {
         (options as StandardJavadocDocletOptions).apply {
             encoding = "UTF-8"
@@ -79,6 +85,14 @@ configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"
         publications {
             create<MavenPublication>("maven") {
                 from(components["java"])
+                pom {
+                    licenses {
+                        license {
+                            name.set("MIT")
+                            url.set("https://opensource.org/license/mit")
+                        }
+                    }
+                }
             }
         }
     }
