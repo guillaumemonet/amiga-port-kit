@@ -157,6 +157,27 @@ public final class KitWindow {
         return this;
     }
 
+    /**
+     * Pixels de l'image du jeu par pixel de la fenêtre, {x, y} : pour convertir le déplacement de
+     * {@link Mouse#takeMotion} (souris capturée) en déplacement d'un pointeur dessiné par le jeu.
+     * {1, 1} tant que rien n'est affiché. À appeler sur le fil de la fenêtre.
+     */
+    public double[] motionScale() {
+        int[] r = lastPlace;
+        if (r[2] <= 0 || r[3] <= 0) {
+            return new double[] {1, 1};
+        }
+        int[] ww = new int[1];
+        int[] wh = new int[1];
+        int[] fw = new int[1];
+        int[] fh = new int[1];
+        glfwGetWindowSize(window, ww, wh);
+        glfwGetFramebufferSize(window, fw, fh);
+        double sx = ww[0] > 0 ? (double) fw[0] / ww[0] : 1;
+        double sy = wh[0] > 0 ? (double) fh[0] / wh[0] : 1;
+        return new double[] {sx * lastFrame[0] / r[2], sy * lastFrame[1] / r[3]};
+    }
+
     /** Relâche la souris capturée ; elle le sera de nouveau au prochain clic si {@link #grabMouse} est actif. */
     public void releaseMouse() {
         if (grabbed) {
