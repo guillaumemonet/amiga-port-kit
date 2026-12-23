@@ -6,13 +6,14 @@ import fr.eloane.kit.data.DiskSet;
 import fr.eloane.kit.data.PortConfig;
 import fr.eloane.kit.data.PortEditions;
 import fr.eloane.kit.data.Progress;
+import fr.eloane.kit.data.Saves;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 
 /**
- * Accès du jeu à ses disquettes sur Android.
+ * Accès du jeu à ses disquettes et à ses sauvegardes sur Android.
  *
  * <pre>{@code
  * // dans l'activité du jeu, lancée par PortLauncherActivity
@@ -65,6 +66,14 @@ public final class PortDisks {
     public static PortConfig edition(Context context) {
         get(context);
         return edition;
+    }
+
+    /**
+     * Les sauvegardes du jeu, dans le dossier {@code saves} du stockage privé de l'application
+     * (effacé avec elle à la désinstallation).
+     */
+    public static Saves saves(Context context) {
+        return Saves.of(new File(context.getApplicationContext().getFilesDir(), Saves.DIR).toPath());
     }
 
     static void set(DiskSet disks, PortConfig found) {

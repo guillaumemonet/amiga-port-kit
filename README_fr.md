@@ -63,12 +63,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.12.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.12.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.12.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.12.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.12.0")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.12.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.13.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.13.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.13.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.13.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.13.0")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.13.0"))            // ADF synthétiques
 }
 ```
 
@@ -195,6 +195,36 @@ byte[] niveau = Files.readAllBytes(racine.resolve("levels/level_a/map.bin"));
 - Un chemin du volume n'a pas de `java.io.File` : lire avec `Files.newByteChannel` plutôt que
   `RandomAccessFile`. Écrire lève `ReadOnlyFileSystemException` ; `Files.copy` vers le vrai disque
   fonctionne (copie sur écriture pour les sauvegardes).
+
+## Sauvegardes (`Saves`, depuis 0.13.0)
+
+`fr.eloane.kit.data.Saves` range tout ce qu'un portage sauvegarde (parties, meilleurs scores,
+progression…) à un même endroit au nom du projet, en binaire, en texte ou sous forme d'objets Java :
+
+| | Dossier |
+|---|---|
+| Desktop : `Saves.desktop(config)` ou `Saves.desktop("demo-game")` | `~/.amiga-ports/<id>/saves` |
+| Android : `PortDisks.saves(context)` | `saves`, dans le stockage privé de l'application |
+
+```java
+Saves saves = Saves.desktop(config);
+saves.writeBytes("slot1.sav", etat);                        // binaire, tel quel
+saves.writeText("progress.txt", "level=3");                 // texte UTF-8
+saves.writeObject("scores.obj", scores);                    // objet Serializable
+
+Optional<byte[]> etat = saves.readBytes("slot1.sav");       // vide : pas encore de sauvegarde
+Scores scores = saves.readObject("scores.obj", Scores.class).orElseGet(Scores::new);
+```
+
+- `list()`, `exists`, `modified` et `delete` suffisent à un menu d'emplacements ; un nom peut contenir
+  des dossiers (`"slot1/map.bin"`) ; `path(nom)` donne le fichier à un jeu qui l'écrit lui-même.
+- Une sauvegarde remplace la précédente d'un coup : si le jeu s'arrête au milieu, l'ancienne est
+  intacte.
+- Objets : donner à la classe un `serialVersionUID` fixe, sinon la modifier rend les anciennes
+  sauvegardes illisibles. Pour une sauvegarde faite pour durer ou être échangée, préférer le binaire
+  ou le texte. Seules les classes du paquet du type attendu (et des paquets indiqués après lui) et
+  les types courants de Java sont relus, car un fichier de sauvegarde peut venir de quelqu'un d'autre.
+- `-Dport.saves.dir=…` désigne un autre dossier sur desktop (essais).
 
 ## Desktop
 

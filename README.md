@@ -60,12 +60,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.12.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.12.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.12.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.12.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.12.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.12.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.13.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.13.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.13.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.13.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.13.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.13.0"))            // synthetic ADFs
 }
 ```
 
@@ -185,6 +185,35 @@ byte[] level = Files.readAllBytes(root.resolve("levels/level_a/map.bin"));
 - A volume path has no `java.io.File`: read with `Files.newByteChannel` rather than
   `RandomAccessFile`. Writing throws `ReadOnlyFileSystemException`; `Files.copy` to the real disk
   works (copy-on-write for saves).
+
+## Saved games (`Saves`, since 0.13.0)
+
+`fr.eloane.kit.data.Saves` keeps everything a port saves (games, high scores, progress…) in one
+place named after the project, as raw bytes, text or Java objects:
+
+| | Folder |
+|---|---|
+| Desktop: `Saves.desktop(config)` or `Saves.desktop("demo-game")` | `~/.amiga-ports/<id>/saves` |
+| Android: `PortDisks.saves(context)` | `saves`, in the application's private storage |
+
+```java
+Saves saves = Saves.desktop(config);
+saves.writeBytes("slot1.sav", state);                       // binary, as is
+saves.writeText("progress.txt", "level=3");                 // UTF-8 text
+saves.writeObject("scores.obj", scores);                    // Serializable object
+
+Optional<byte[]> state = saves.readBytes("slot1.sav");      // empty: nothing saved yet
+Scores scores = saves.readObject("scores.obj", Scores.class).orElseGet(Scores::new);
+```
+
+- `list()`, `exists`, `modified` and `delete` are enough for a slot menu; a name may contain folders
+  (`"slot1/map.bin"`); `path(name)` gives the file to a game that writes it itself.
+- A save replaces the previous one in one go: if the game stops half-way, the old one is intact.
+- Objects: give the class a fixed `serialVersionUID`, otherwise changing the class makes old saves
+  unreadable. For a save meant to last or to be shared, prefer bytes or text. Only classes from the
+  package of the expected type (and from the packages listed after it) and common Java types are read
+  back, since a save file may come from someone else.
+- `-Dport.saves.dir=…` selects another folder on desktop (tests).
 
 ## Desktop
 
