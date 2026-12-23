@@ -45,7 +45,7 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker, OctaMED and RJP1 replayers, packed module formats, output in step with the game | Java 17, Android 8+ |
 | `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
 | `kit-audio-android` | Android sound output: AudioTrack (native rate, low latency) | Android 8+ (API 26) |
-| `kit-oracle` | port checking, never shipped in a game: a virtual Amiga (68000, CIA, AGA chipset) running the original code to compare pictures (see [`docs/oracle.md`](docs/oracle.md)) | Java 17 |
+| `kit-oracle` | port checking, never shipped in a game: a virtual Amiga (68000 or 68020, CIA, AGA chipset) running the original code to compare pictures (see [`docs/oracle.md`](docs/oracle.md)) | Java 17 |
 | `demo-android` | demo application | Android |
 
 ## Using it in a port
@@ -60,12 +60,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.11.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.11.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.11.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.11.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.11.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.11.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.12.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.12.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.12.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.12.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.12.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.12.0"))            // synthetic ADFs
 }
 ```
 

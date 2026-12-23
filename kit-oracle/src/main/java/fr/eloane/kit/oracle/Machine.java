@@ -89,7 +89,7 @@ public final class Machine implements Bus {
     private boolean keyAwaitingAck;
     private long keySentAt;
 
-    /** Machine A1200 : 2 Mo de chip RAM, pas de fast RAM. */
+    /** 2 Mo de chip RAM, pas de fast RAM, processeur 68000 (une A1200 et son 68020 : {@link #a1200}). */
     public Machine(Chipset chipset) {
         this(DEFAULT_CHIP_BYTES, chipset);
     }
@@ -104,6 +104,24 @@ public final class Machine implements Bus {
      * @param fastBytes taille de la fast RAM, ou 0
      */
     public Machine(int chipBytes, int fastStart, int fastBytes, Chipset chipset) {
+        this(chipBytes, fastStart, fastBytes, chipset, Cpu68000.Model.MC68000);
+    }
+
+    /**
+     * Une A1200 : 2 Mo de chip RAM et son 68EC020 ({@link Cpu68000.Model#MC68020}), pour les jeux
+     * AGA écrits pour le 68020.
+     */
+    public static Machine a1200(Chipset chipset) {
+        return new Machine(DEFAULT_CHIP_BYTES, 0, 0, chipset, Cpu68000.Model.MC68020);
+    }
+
+    /**
+     * @param chipBytes taille de la chip RAM (au plus 2 Mo)
+     * @param fastStart début de la fast RAM (dans $200000-$9FFFFF), ignoré si {@code fastBytes} = 0
+     * @param fastBytes taille de la fast RAM, ou 0
+     * @param model le processeur : 68000, ou 68020 d'une A1200
+     */
+    public Machine(int chipBytes, int fastStart, int fastBytes, Chipset chipset, Cpu68000.Model model) {
         if (chipBytes <= 0 || chipBytes > 0x200000) {
             throw new IllegalArgumentException("chip RAM de " + chipBytes + " octets");
         }
@@ -122,7 +140,7 @@ public final class Machine implements Bus {
         this.fastEnd = fastBytes > 0 ? fastStart + fastBytes : 0;
         this.chipset = chipset;
         chipset.attach(chip);
-        this.cpu = new Cpu68000(this);
+        this.cpu = new Cpu68000(this, model);
         cpu.setResetListener(this::resetPeripherals);
         ciaA.setSerialHandshake(() -> keyAwaitingAck = false);
         updatePortA();

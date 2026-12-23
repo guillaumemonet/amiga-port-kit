@@ -1,7 +1,16 @@
 package fr.eloane.kit.oracle;
 
 /**
- * Interpréteur du Motorola 68000 (jeu d'instructions complet du 68000, pas du 68010/68020).
+ * Interpréteur du Motorola 68000, et du 68020 de l'A1200 ({@link Model#MC68020}).
+ *
+ * <p>En modèle 68020 (68EC020 : bus d'adresses de 24 bits, sans FPU ni MMU) s'ajoutent les modes
+ * d'adressage indexés avec facteur d'échelle et les modes à format complet (déplacements de base et
+ * externe, indirection mémoire pré- et post-indexée), les instructions propres au 68020
+ * (MULS.L/MULU.L 32 et 64 bits, DIVS.L/DIVU.L/DIVSL.L/DIVUL.L, EXTB.L, champs de bits, Bcc.L,
+ * BSR.L, LINK.L, CHK.L, CHK2/CMP2, CAS, PACK/UNPK, RTD, TRAPcc, MOVEC, MOVE depuis CCR), les
+ * modes étendus de TST et CMPI, le VBR, les cadres de pile à mot de format (formats 0, 2 et A) et
+ * les accès de données mal alignés. CAS2, CALLM/RTM, MOVES et les coprocesseurs n'y sont pas : ils
+ * mènent à l'exception d'instruction illégale ou de ligne F, ce qui suffit pour un Amiga.
  *
  * <p>Modèle :
  * <ul>
@@ -33,6 +42,17 @@ package fr.eloane.kit.oracle;
  * crochets sur les points d'entrée des gestionnaires.
  */
 public final class Cpu68000 {
+
+    /** Le processeur émulé. */
+    public enum Model {
+        /** 68000 des Amiga OCS/ECS. */
+        MC68000,
+        /** 68EC020 de l'A1200 : jeu d'instructions du 68020, adresses sur 24 bits. */
+        MC68020
+    }
+
+    /** Vecteur de l'erreur de format (RTE sur un cadre de pile inconnu), 68020. */
+    public static final int VEC_FORMAT_ERROR = 14;
 
     /** Numéros de vecteur (adresse du vecteur = numéro × 4). */
     public static final int VEC_BUS_ERROR = 2;
@@ -83,10 +103,38 @@ public final class Cpu68000 {
     /** Accès de données mal alignés permis (comme le 68020 de l'A1200), voir {@link #setMisalignedData}. */
     private boolean misalignedData;
 
+    private final Model model;
+    private final boolean m020;
+    private final Op[] ops;
+    /** Registres de contrôle du 68020 (MOVEC). */
+    private int vbr, cacr, caar, sfc, dfc, msp;
+
     public Cpu68000(Bus bus) {
+        this(bus, Model.MC68000);
+    }
+
+    /** Un processeur du modèle donné ; le 68020 accepte d'emblée les accès mal alignés. */
+    public Cpu68000(Bus bus, Model model) {
         this.bus = bus;
+        this.model = model;
+        this.m020 = model == Model.MC68020;
+        this.ops = m020 ? OPS_020 : OPS;
+        this.misalignedData = m020;
         supervisor = true;
         intMask = 7;
+    }
+
+    public Model model() {
+        return model;
+    }
+
+    /** Registre de base des vecteurs (68020 ; toujours 0 sur le 68000). */
+    public int vbr() {
+        return vbr;
+    }
+
+    public void setVbr(int value) {
+        vbr = value;
     }
 
     // =====================================================================================
@@ -295,10 +343,10 @@ public final class Cpu68000 {
             boolean traced = trace;
             opAddr = pc;
             ir = fetch16();
-            OPS[ir].execute(this, ir);
+            ops[ir].execute(this, ir);
             instructionCount++;
             if (traced && !exceptionInStep) {
-                exception(VEC_TRACE, pc);
+                exception(VEC_TRACE, pc, 2);
                 cycles += 34;
             }
         } catch (AddressError e) {
@@ -375,16 +423,31 @@ public final class Cpu68000 {
         }
     }
 
-    /** Exception des groupes 1 et 2 : cadre court (SR, PC) sur la pile superviseur. */
+    /** Exception des groupes 1 et 2 : cadre court (SR, PC) ; format 0 sur le 68020. */
     private void exception(int vector, int stackedPc) {
+        exception(vector, stackedPc, 0);
+    }
+
+    /**
+     * Exception avec le cadre de pile du modèle. Sur le 68000 : SR et PC. Sur le 68020 : un mot
+     * format/décalage du vecteur sous le PC, et pour le format 2 (CHK, CHK2, TRAPcc, TRAPV, trace,
+     * division par zéro) l'adresse de l'instruction en cause.
+     */
+    private void exception(int vector, int stackedPc, int format) {
         exceptionInStep = true;
         int oldSr = sr();
         setSupervisor(true);
         trace = false;
         stopped = false;
+        if (m020) {
+            if (format == 2) {
+                push32(opAddr);
+            }
+            push16((format << 12) | (vector * 4));
+        }
         push32(stackedPc);
         push16(oldSr);
-        pc = read32(vector * 4) & ADDR_MASK;
+        pc = read32(vbr + vector * 4) & ADDR_MASK;
     }
 
     private void acceptInterrupt(int level) {
@@ -397,9 +460,12 @@ public final class Cpu68000 {
         trace = false;
         stopped = false;
         intMask = level;
+        if (m020) {
+            push16((VEC_SPURIOUS + level) * 4);
+        }
         push32(pc);
         push16(oldSr);
-        pc = read32((VEC_SPURIOUS + level) * 4) & ADDR_MASK;
+        pc = read32(vbr + (VEC_SPURIOUS + level) * 4) & ADDR_MASK;
         cycles += 44;
     }
 
@@ -417,13 +483,30 @@ public final class Cpu68000 {
             trace = false;
             stopped = false;
             int functionCode = (wasSupervisor ? 4 : 0) | (e.instruction ? 2 : 1);
-            int status = (e.read ? 0x10 : 0) | (e.instruction ? 0 : 0x08) | functionCode;
-            push32(pc);
-            push16(oldSr);
-            push16(ir);
-            push32(e.address);
-            push16(status);
-            pc = read32(VEC_ADDRESS_ERROR * 4) & ADDR_MASK;
+            if (m020) {
+                // cadre court d'erreur de bus (format A, 16 mots) : seuls l'adresse fautive, le mot
+                // d'état et l'instruction sont renseignés, le reste est l'état interne du processeur
+                int ssw = (e.read ? 0x40 : 0) | functionCode;
+                push32(0);
+                push32(0);
+                push32(0);
+                push32(e.address);
+                push16(0);
+                push16(ir);
+                push16(ssw);
+                push16(0);
+                push16(0xA000 | VEC_ADDRESS_ERROR * 4);
+                push32(pc);
+                push16(oldSr);
+            } else {
+                int status = (e.read ? 0x10 : 0) | (e.instruction ? 0 : 0x08) | functionCode;
+                push32(pc);
+                push16(oldSr);
+                push16(ir);
+                push32(e.address);
+                push16(status);
+            }
+            pc = read32(vbr + VEC_ADDRESS_ERROR * 4) & ADDR_MASK;
             cycles += 50;
         } catch (AddressError twice) {
             halted = true;
@@ -768,7 +851,10 @@ public final class Cpu68000 {
         cycles += size == 4 ? t + 4 : t;
     }
 
-    /** d8(base,Xn) : mot d'extension bref (D/A, registre, W/L, déplacement 8 bits). */
+    /**
+     * d8(base,Xn) : mot d'extension bref (D/A, registre, W/L, déplacement 8 bits). Sur le 68020,
+     * l'index est multiplié par 1, 2, 4 ou 8, et le bit 8 annonce le format complet.
+     */
     private int indexed(int base) {
         int ext = fetch16();
         int r = (ext >> 12) & 7;
@@ -776,7 +862,48 @@ public final class Cpu68000 {
         if ((ext & 0x0800) == 0) {
             index = (short) index;
         }
-        return base + (byte) ext + index;
+        if (!m020) {
+            return base + (byte) ext + index;
+        }
+        index <<= (ext >> 9) & 3;
+        if ((ext & 0x0100) == 0) {
+            return base + (byte) ext + index;
+        }
+        return fullFormat(ext, base, index);
+    }
+
+    /**
+     * Format complet du 68020 : base et index supprimables, déplacement de base nul, mot ou long,
+     * puis éventuellement une indirection mémoire, l'index s'ajoutant avant (pré-indexée) ou après
+     * (post-indexée) la lecture du pointeur, et un déplacement externe.
+     */
+    private int fullFormat(int ext, int base, int index) {
+        if ((ext & 0x80) != 0) {
+            base = 0;
+        }
+        if ((ext & 0x40) != 0) {
+            index = 0;
+        }
+        int bd = switch ((ext >> 4) & 3) {
+            case 2 -> (short) fetch16();
+            case 3 -> fetch32();
+            default -> 0;
+        };
+        int iis = ext & 7;
+        if (iis == 0) {
+            cycles += 4;
+            return base + bd + index;
+        }
+        int od = switch (iis & 3) {
+            case 2 -> (short) fetch16();
+            case 3 -> fetch32();
+            default -> 0;
+        };
+        cycles += 8;
+        if ((iis & 4) == 0) {
+            return read32(base + bd + index) + od;
+        }
+        return read32(base + bd) + index + od;
     }
 
     /** Valeur de l'opérande résolu, non signée sur {@code size} octets. */
@@ -842,12 +969,88 @@ public final class Cpu68000 {
     }
 
     private static final Op[] OPS = new Op[0x10000];
+    private static final Op[] OPS_020 = new Op[0x10000];
 
     static {
         for (int op = 0; op < 0x10000; op++) {
             Op o = decode(op);
             OPS[op] = o != null ? o : Cpu68000::opIllegal;
+            Op o2 = decode020(op);
+            OPS_020[op] = o2 != null ? o2 : Cpu68000::opIllegal;
         }
+    }
+
+    /** Le mot {@code opcode} est-il une instruction valide du modèle (hors lignes A et F) ? */
+    public static boolean isValidOpcode(int opcode, Model model) {
+        int line = (opcode >>> 12) & 0xF;
+        if (line == 0xA || line == 0xF) {
+            return false;
+        }
+        return (model == Model.MC68020 ? decode020(opcode & 0xFFFF) : decode(opcode & 0xFFFF)) != null;
+    }
+
+    /** Le décodage du 68020 : ses instructions propres et ses modes étendus, sinon celui du 68000. */
+    private static Op decode020(int op) {
+        int mode = (op >> 3) & 7;
+        int reg = op & 7;
+        int sz = (op >> 6) & 3;
+        if ((op & 0xFFF8) == 0x49C0) {
+            return Cpu68000::opExtb;
+        }
+        if ((op & 0xFFF8) == 0x4808) {
+            return Cpu68000::opLinkLong;
+        }
+        if ((op & 0xFFC0) == 0x4C00) {
+            return valid(mode, reg, M_DATA) ? Cpu68000::opMulLong : null;
+        }
+        if ((op & 0xFFC0) == 0x4C40) {
+            return valid(mode, reg, M_DATA) ? Cpu68000::opDivLong : null;
+        }
+        if ((op & 0xF1C0) == 0x4100) {
+            return valid(mode, reg, M_DATA) ? Cpu68000::opChk : null;
+        }
+        if ((op & 0xF9C0) == 0x00C0 && ((op >> 9) & 3) != 3) {
+            return valid(mode, reg, M_CONTROL) ? Cpu68000::opChk2Cmp2 : null;
+        }
+        if ((op & 0xF9C0) == 0x08C0 && ((op >> 9) & 3) != 0) {
+            if (op == 0x0CFC || op == 0x0EFC) {
+                return null;                                     // CAS2
+            }
+            return valid(mode, reg, M_MEM_ALT) ? Cpu68000::opCas : null;
+        }
+        if ((op & 0xFF00) == 0x4A00 && sz != 3) {
+            return valid(mode, reg, sz == 0 ? M_ALL & ~M_AN : M_ALL) ? Cpu68000::opTst : null;
+        }
+        if ((op & 0xFF00) == 0x0C00 && sz != 3) {
+            return valid(mode, reg, M_DATA & ~M_IMM) ? Cpu68000::opImmediate : null;
+        }
+        if ((op & 0xFFC0) == 0x42C0) {
+            return valid(mode, reg, M_DATA_ALT) ? Cpu68000::opMoveFromCcr : null;
+        }
+        if ((op & 0xFFC0) == 0x40C0) {
+            return valid(mode, reg, M_DATA_ALT) ? Cpu68000::opMoveFromSrPrivileged : null;
+        }
+        if (op == 0x4E74) {
+            return Cpu68000::opRtd;
+        }
+        if (op == 0x4E7A || op == 0x4E7B) {
+            return Cpu68000::opMovec;
+        }
+        if ((op & 0xF0F8) == 0x50F8 && reg >= 2 && reg <= 4) {
+            return Cpu68000::opTrapcc;
+        }
+        if ((op & 0xF8C0) == 0xE8C0) {
+            int type = (op >> 8) & 7;
+            boolean readOnly = type == 0 || type == 1 || type == 3 || type == 5;
+            return valid(mode, reg, M_DN | (readOnly ? M_CONTROL : M_CTRL_ALT)) ? Cpu68000::opBitField : null;
+        }
+        if ((op & 0xF1F0) == 0x8140) {
+            return Cpu68000::opPack;
+        }
+        if ((op & 0xF1F0) == 0x8180) {
+            return Cpu68000::opUnpk;
+        }
+        return decode(op);
     }
 
     /** Le mot {@code opcode} est-il une instruction valide du 68000 (hors lignes A et F) ? */
@@ -1320,17 +1523,30 @@ public final class Cpu68000 {
         cycles += mode == 0 ? 4 : 10;
     }
 
-    /** CHK.W : piège si Dn &lt; 0 (N = 1) ou Dn &gt; borne (N = 0). */
+    /** CHK.W (et CHK.L du 68020) : piège si Dn &lt; 0 (N = 1) ou Dn &gt; borne (N = 0). */
     private void opChk(int op) {
-        int bound = (short) operand((op >> 3) & 7, op & 7, 2);
-        int value = (short) d[(op >> 9) & 7];
+        boolean wide = (op & 0x0080) == 0;                // 0x4100 : CHK.L ; 0x4180 : CHK.W
+        int size = wide ? 4 : 2;
+        int bound = signExtend(operand((op >> 3) & 7, op & 7, size), size);
+        int value = signExtend(d[(op >> 9) & 7], size);
         cycles += 10;
+        if (m020) {
+            // indicateurs indéfinis chez Motorola ; ceux mesurés sur 680x0 réel : X, V, Z
+            // intacts, N = valeur négative, C = hors bornes (lu circulairement si la borne est < 0)
+            fn = value < 0;
+            fc = bound >= 0 ? value < 0 || value > bound : value > bound && value < 0;
+            if (fc) {
+                exception(VEC_CHK, pc, 2);
+                cycles += 30;
+            }
+            return;
+        }
         fz = value == 0;   // Z, V, C indéfinis sur 68000 : valeurs les plus courantes du 68000 réel
         fv = false;
         fc = false;
         if (value < 0 || value > bound) {
             fn = value < 0;
-            exception(VEC_CHK, pc);
+            exception(VEC_CHK, pc, 2);
             cycles += 30;
         }
     }
@@ -1491,6 +1707,24 @@ public final class Cpu68000 {
         }
         int newSr = pop16();
         int newPc = pop32();
+        if (m020) {
+            int format = pop16() >>> 12;
+            int extra = switch (format) {
+                case 0, 1 -> 0;
+                case 2 -> 4;
+                case 9 -> 12;
+                case 0xA -> 24;
+                case 0xB -> 84;
+                default -> -1;
+            };
+            if (extra < 0) {
+                a[7] -= 8;
+                exception(VEC_FORMAT_ERROR, opAddr);
+                cycles += 34;
+                return;
+            }
+            a[7] += extra;
+        }
         setSr(newSr);
         pc = newPc & ADDR_MASK;
         cycles += 20;
@@ -1504,7 +1738,7 @@ public final class Cpu68000 {
     private void opTrapv(int op) {
         cycles += 4;
         if (fv) {
-            exception(VEC_TRAPV, pc);
+            exception(VEC_TRAPV, pc, 2);
             cycles += 30;
         }
     }
@@ -1590,6 +1824,9 @@ public final class Cpu68000 {
         boolean word = displacement == 0;
         if (word) {
             displacement = (short) fetch16();
+        } else if (displacement == -1 && m020) {
+            displacement = fetch32();                    // Bcc.L, BSR.L du 68020
+            word = true;
         }
         int target = (base + displacement) & ADDR_MASK;
         if (cond == 1) {
@@ -1602,6 +1839,357 @@ public final class Cpu68000 {
         } else {
             cycles += word ? 12 : 8;
         }
+    }
+
+    // =====================================================================================
+    // Instructions du 68020
+    // =====================================================================================
+
+    private void opExtb(int op) {
+        int r = op & 7;
+        d[r] = (byte) d[r];
+        logicFlags(d[r], 4);
+        cycles += 4;
+    }
+
+    private void opLinkLong(int op) {
+        int r = op & 7;
+        int displacement = fetch32();
+        a[7] -= 4;
+        write32(a[7], r == 7 ? a[7] : a[r]);
+        a[r] = a[7];
+        a[7] += displacement;
+        cycles += 16;
+    }
+
+    private void opRtd(int op) {
+        int displacement = (short) fetch16();
+        pc = pop32() & ADDR_MASK;
+        a[7] += displacement;
+        cycles += 16;
+    }
+
+    private void opMoveFromCcr(int op) {
+        int mode = (op >> 3) & 7;
+        resolve(mode, op & 7, 2);
+        writeEa(2, ccr());
+        cycles += mode == 0 ? 6 : 8;
+    }
+
+    /** MOVE depuis SR, privilégié à partir du 68010. */
+    private void opMoveFromSrPrivileged(int op) {
+        if (requireSupervisor()) {
+            opMoveFromSr(op);
+        }
+    }
+
+    /** MULU.L, MULS.L : 32 × 32 vers 32 bits (V si le résultat déborde) ou vers 64 bits Dh:Dl. */
+    private void opMulLong(int op) {
+        int ext = fetch16();
+        int src = operand((op >> 3) & 7, op & 7, 4);
+        int dl = (ext >> 12) & 7;
+        int dh = ext & 7;
+        boolean signed = (ext & 0x0800) != 0;
+        long r = signed ? (long) d[dl] * src : (d[dl] & 0xFFFFFFFFL) * (src & 0xFFFFFFFFL);
+        fc = false;
+        if ((ext & 0x0400) != 0) {
+            d[dh] = (int) (r >>> 32);
+            d[dl] = (int) r;
+            fn = r < 0;
+            fz = r == 0;
+            fv = false;
+        } else {
+            int low = (int) r;
+            d[dl] = low;
+            fn = low < 0;
+            fz = low == 0;
+            fv = signed ? r != low : (r >>> 32) != 0;
+        }
+        cycles += 44;
+    }
+
+    /**
+     * DIVU.L, DIVS.L (32 / 32), DIVUL.L, DIVSL.L (reste dans Dr) et la forme 64 / 32 (Dr:Dq).
+     * Dépassement : V = 1, registres intacts. Si Dr = Dq, seul le quotient est gardé.
+     */
+    private void opDivLong(int op) {
+        int ext = fetch16();
+        int divisor = operand((op >> 3) & 7, op & 7, 4);
+        int dq = (ext >> 12) & 7;
+        int dr = ext & 7;
+        boolean signed = (ext & 0x0800) != 0;
+        boolean quad = (ext & 0x0400) != 0;
+        if (divisor == 0) {
+            fc = false;
+            exception(VEC_ZERO_DIVIDE, pc, 2);
+            cycles += 38;
+            return;
+        }
+        long q;
+        long r;
+        boolean overflow;
+        if (signed) {
+            long dividend = quad ? ((long) d[dr] << 32) | (d[dq] & 0xFFFFFFFFL) : d[dq];
+            if (dividend == Long.MIN_VALUE && divisor == -1) {
+                q = 0;
+                r = 0;
+                overflow = true;
+            } else {
+                q = dividend / divisor;
+                r = dividend % divisor;
+                overflow = q != (int) q;
+            }
+        } else {
+            long dividend = quad ? ((long) d[dr] << 32) | (d[dq] & 0xFFFFFFFFL) : d[dq] & 0xFFFFFFFFL;
+            long div = divisor & 0xFFFFFFFFL;
+            q = Long.divideUnsigned(dividend, div);
+            r = Long.remainderUnsigned(dividend, div);
+            overflow = (q >>> 32) != 0;
+        }
+        fc = false;
+        cycles += 90;
+        if (overflow) {
+            fv = true;                       // N, Z indéfinis : N intact, Z effacé, comme mesuré
+            fz = false;
+            return;
+        }
+        d[dr] = (int) r;
+        d[dq] = (int) q;
+        fv = false;
+        fn = (int) q < 0;
+        fz = (int) q == 0;
+    }
+
+    /**
+     * CHK2 et CMP2 : Rn comparé à deux bornes lues en mémoire (basse puis haute), en signé :
+     * bornes étendues en signe, et Rn aussi quand c'est un registre de données (à la taille de
+     * l'opération). Z si Rn égale une borne ; C s'il est hors bornes, l'intervalle étant lu
+     * circulairement si la borne basse dépasse la haute (comportement mesuré sur 680x0 réel) ;
+     * CHK2 déclenche alors l'exception CHK. X, N et V intacts.
+     */
+    private void opChk2Cmp2(int op) {
+        int ext = fetch16();
+        int size = size((op >> 9) & 3);
+        int address = controlAddress((op >> 3) & 7, op & 7);
+        int lower = signExtend(read(address, size), size);
+        int upper = signExtend(read(address + size, size), size);
+        int r = (ext >> 12) & 7;
+        int value = (ext & 0x8000) != 0 ? a[r] : signExtend(d[r], size);
+        fz = value == lower || value == upper;
+        fc = lower <= upper ? value < lower || value > upper : value > upper && value < lower;
+        cycles += 18;
+        if (fc && (ext & 0x0800) != 0) {
+            exception(VEC_CHK, pc, 2);
+            cycles += 30;
+        }
+    }
+
+    /** CAS Dc,Du,&lt;ea&gt; : compare Dc à l'opérande ; égal : y écrit Du, sinon le charge dans Dc. */
+    private void opCas(int op) {
+        int ext = fetch16();
+        int size = size(((op >> 9) & 3) - 1);
+        resolve((op >> 3) & 7, op & 7, size);
+        int dst = readEa(size);
+        int dc = ext & 7;
+        int du = (ext >> 6) & 7;
+        sub(d[dc] & mask(size), dst, size, false, true);
+        if (fz) {
+            writeEa(size, d[du]);
+        } else {
+            setD(dc, size, dst);
+        }
+        cycles += 16;
+    }
+
+    private void opTrapcc(int op) {
+        int extra = op & 7;
+        if (extra == 2) {
+            fetch16();
+        } else if (extra == 3) {
+            fetch32();
+        }
+        cycles += 4;
+        if (condition((op >> 8) & 15)) {
+            exception(VEC_TRAPV, pc, 2);
+            cycles += 30;
+        }
+    }
+
+    /** MOVEC : registres de contrôle du 68020 (SFC, DFC, CACR, USP, VBR, CAAR, MSP, ISP). */
+    private void opMovec(int op) {
+        if (!requireSupervisor()) {
+            return;
+        }
+        int ext = fetch16();
+        int r = (ext >> 12) & 7;
+        boolean address = (ext & 0x8000) != 0;
+        int control = ext & 0xFFF;
+        if ((op & 1) == 0) {
+            int v;
+            switch (control) {
+                case 0x000 -> v = sfc;
+                case 0x001 -> v = dfc;
+                case 0x002 -> v = cacr;
+                case 0x800 -> v = usp();
+                case 0x801 -> v = vbr;
+                case 0x802 -> v = caar;
+                case 0x803 -> v = msp;
+                case 0x804 -> v = a[7];
+                default -> {
+                    opIllegal(op);
+                    return;
+                }
+            }
+            if (address) {
+                a[r] = v;
+            } else {
+                d[r] = v;
+            }
+        } else {
+            int v = address ? a[r] : d[r];
+            switch (control) {
+                case 0x000 -> sfc = v & 7;
+                case 0x001 -> dfc = v & 7;
+                case 0x002 -> cacr = v & 0x0F;      // 68020 : E, F, CE, C
+                case 0x800 -> setUsp(v);
+                case 0x801 -> vbr = v;
+                case 0x802 -> caar = v;
+                case 0x803 -> msp = v;
+                case 0x804 -> a[7] = v;
+                default -> {
+                    opIllegal(op);
+                    return;
+                }
+            }
+        }
+        cycles += 12;
+    }
+
+    /** PACK : deux chiffres BCD décompactés (+ ajustement) vers un octet. */
+    private void opPack(int op) {
+        int adjust = fetch16();
+        int rx = op & 7;
+        int ry = (op >> 9) & 7;
+        if ((op & 8) == 0) {
+            int v = (d[rx] + adjust) & 0xFFFF;
+            setD(ry, 1, ((v >> 4) & 0xF0) | (v & 0x0F));
+        } else {
+            a[rx] -= rx == 7 ? 2 : 1;
+            int lo = read8(a[rx]);
+            a[rx] -= rx == 7 ? 2 : 1;
+            int hi = read8(a[rx]);
+            int v = ((hi << 8) | lo) + adjust;
+            a[ry] -= ry == 7 ? 2 : 1;
+            write8(a[ry], ((v >> 4) & 0xF0) | (v & 0x0F));
+        }
+        cycles += 8;
+    }
+
+    /** UNPK : un octet BCD vers deux chiffres décompactés, plus l'ajustement. */
+    private void opUnpk(int op) {
+        int adjust = fetch16();
+        int rx = op & 7;
+        int ry = (op >> 9) & 7;
+        if ((op & 8) == 0) {
+            int b = d[rx] & 0xFF;
+            setD(ry, 2, (((b & 0xF0) << 4) | (b & 0x0F)) + adjust);
+        } else {
+            a[rx] -= rx == 7 ? 2 : 1;
+            int b = read8(a[rx]);
+            int v = (((b & 0xF0) << 4) | (b & 0x0F)) + adjust;
+            a[ry] -= ry == 7 ? 2 : 1;
+            write8(a[ry], v);
+            a[ry] -= ry == 7 ? 2 : 1;
+            write8(a[ry], v >> 8);
+        }
+        cycles += 8;
+    }
+
+    /**
+     * Champs de bits (BFTST, BFEXTU, BFCHG, BFEXTS, BFCLR, BFFFO, BFSET, BFINS). Le champ part du
+     * bit de poids fort ; dans un registre, le décalage est pris modulo 32 et le champ fait le tour
+     * du registre ; en mémoire, le décalage est signé et le champ couvre jusqu'à cinq octets.
+     * N et Z décrivent le champ d'origine, ou la valeur insérée pour BFINS.
+     */
+    private void opBitField(int op) {
+        int ext = fetch16();
+        int type = (op >> 8) & 7;
+        int mode = (op >> 3) & 7;
+        int reg = op & 7;
+        int offset = (ext & 0x0800) != 0 ? d[(ext >> 6) & 7] : (ext >> 6) & 31;
+        int width = (ext & 0x0020) != 0 ? d[ext & 7] : ext;
+        width = ((width - 1) & 31) + 1;
+        int dr = (ext >> 12) & 7;
+        long fieldMask = width == 32 ? 0xFFFFFFFFL : (1L << width) - 1;
+
+        long field;
+        long data = 0;
+        int shift;
+        int address = 0;
+        int bytes = 0;
+        if (mode == 0) {
+            int rot = Integer.rotateLeft(d[reg], offset & 31);
+            field = (rot >>> (32 - width)) & fieldMask;
+            shift = 32 - width;
+            data = rot & 0xFFFFFFFFL;
+        } else {
+            address = controlAddress(mode, reg) + (offset >> 3);
+            int bit = offset & 7;
+            bytes = (bit + width + 7) >> 3;
+            for (int i = 0; i < bytes; i++) {
+                data = (data << 8) | read8(address + i);
+            }
+            shift = bytes * 8 - bit - width;
+            field = (data >>> shift) & fieldMask;
+        }
+
+        long result = field;
+        boolean write = false;
+        switch (type) {
+            case 1 -> d[dr] = (int) field;
+            case 2 -> {
+                result = ~field & fieldMask;
+                write = true;
+            }
+            case 3 -> d[dr] = (int) (field << (64 - width) >> (64 - width));
+            case 4 -> {
+                result = 0;
+                write = true;
+            }
+            case 5 -> {
+                int first = 0;
+                while (first < width && ((field >>> (width - 1 - first)) & 1) == 0) {
+                    first++;
+                }
+                d[dr] = (mode == 0 ? offset & 31 : offset) + first;
+            }
+            case 6 -> {
+                result = fieldMask;
+                write = true;
+            }
+            case 7 -> {
+                result = d[dr] & fieldMask;
+                field = result;
+                write = true;
+            }
+            default -> { }
+        }
+        fn = ((field >>> (width - 1)) & 1) != 0;
+        fz = field == 0;
+        fv = false;
+        fc = false;
+        if (write) {
+            data = (data & ~(fieldMask << shift)) | (result << shift);
+            if (mode == 0) {
+                d[reg] = Integer.rotateRight((int) data, offset & 31);
+            } else {
+                for (int i = bytes - 1; i >= 0; i--) {
+                    write8(address + i, (int) data);
+                    data >>>= 8;
+                }
+            }
+        }
+        cycles += mode == 0 ? 8 : 16;
     }
 
     private void opMoveq(int op) {
@@ -1771,7 +2359,7 @@ public final class Cpu68000 {
         int dn = (op >> 9) & 7;
         if (src == 0) {
             fc = false;
-            exception(VEC_ZERO_DIVIDE, pc);
+            exception(VEC_ZERO_DIVIDE, pc, 2);
             cycles += 38;
             return;
         }
@@ -1799,7 +2387,7 @@ public final class Cpu68000 {
         int dn = (op >> 9) & 7;
         if (src == 0) {
             fc = false;
-            exception(VEC_ZERO_DIVIDE, pc);
+            exception(VEC_ZERO_DIVIDE, pc, 2);
             cycles += 38;
             return;
         }
