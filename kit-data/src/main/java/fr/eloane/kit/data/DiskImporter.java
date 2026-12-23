@@ -20,8 +20,9 @@ import java.util.stream.Stream;
  * Copie dans le dossier de stockage les disquettes choisies par l'utilisateur. Chaque fichier
  * est d'abord lu et validé ; les archives ({@code .zip}, {@code .adz}) sont décompressées et
  * rangées en {@code .adf}. Une image IPF est rangée telle quelle en {@code .ipf}, pour garder les
- * pistes au format maison que l'ADF décodé n'a pas. Une image déjà présente (même sha256) n'est pas
- * recopiée.
+ * pistes au format maison que l'ADF décodé n'a pas, y compris si aucune piste n'est au format
+ * AmigaDOS ({@link Adf#tracksOnly()}). Une image déjà présente (même {@link Adf#sha256()}) n'est pas
+ * recopiée, sauf un IPF dont seul l'ADF était là : il apporte son numéro SPS et ses pistes.
  */
 public final class DiskImporter {
 
@@ -77,12 +78,12 @@ public final class DiskImporter {
         for (Path f : files) {
             progress.update((double) i++ / Math.max(1, files.size()), f.getFileName().toString());
             try {
-                List<Adf> images = AdfImages.read(f);
+                List<Adf> images = AdfImages.read(f, problems);
                 if (images.isEmpty()) {
                     problems.add(f.getFileName() + " : aucune disquette dans ce fichier");
                 }
                 for (Adf adf : images) {
-                    if (present.add(adf.sha256())) {
+                    if (DiskScanner.addNew(present, adf)) {
                         written.add(write(adf));
                     } else {
                         skipped++;
@@ -112,8 +113,8 @@ public final class DiskImporter {
         try {
             Files.createDirectories(storage);
             Set<String> present = existingHashes();
-            for (Adf adf : AdfImages.read(name, in)) {
-                if (present.add(adf.sha256())) {
+            for (Adf adf : AdfImages.read(name, in, problems)) {
+                if (DiskScanner.addNew(present, adf)) {
                     written.add(write(adf));
                 } else {
                     skipped++;
@@ -187,9 +188,9 @@ public final class DiskImporter {
             for (Path p : s.filter(Files::isRegularFile).filter(AdfImages::isCandidate).collect(Collectors.toList())) {
                 try {
                     for (Adf adf : AdfImages.read(p)) {
-                        out.add(adf.sha256());
+                        DiskScanner.addNew(out, adf);
                     }
-                } catch (IOException e) {
+                } catch (IOException | RuntimeException e) {
                     // fichier illisible déjà présent : sans importance pour l'import
                 }
             }

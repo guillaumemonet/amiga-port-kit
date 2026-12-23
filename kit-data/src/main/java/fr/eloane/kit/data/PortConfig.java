@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
  *     "localImport": true,
  *     "disks": [                                   // facultatif : sans liste, tout ADF valide convient
  *       { "id": "disk1", "label": "Disque 1", "sha256": ["…"], "volume": "DEMO1",
- *         "bootId": "DOS", "files": ["c/demo"], "optional": false }
+ *         "bootId": "DOS", "files": ["c/demo"], "optional": false },
+ *       { "id": "disk2", "label": "Disque 2", "sps": 9999, "spsDisk": 2 }  // image IPF, par son numéro SPS
  *     ],
  *     "download": { "enabled": true, "url": "https://…", "type": "external",
  *                   "description": "Original Amiga game files",
@@ -135,23 +136,43 @@ public record PortConfig(String game, String id, Data data, boolean render3d, St
      *
      * @param id       identifiant (par défaut {@code disk1}, {@code disk2}…)
      * @param label    libellé affiché à l'utilisateur
-     * @param sha256   empreintes acceptées (plusieurs versions ou copies du même disque)
+     * @param sha256   empreintes acceptées (plusieurs versions ou copies du même disque), voir
+     *                 {@link fr.eloane.kit.adf.Adf#sha256()}
      * @param volume   nom du volume AmigaDOS
      * @param bootId   début de l'amorce ({@code "DOS"}, {@code "CYT2"}…)
      * @param files    fichiers qui doivent exister sur le volume
      * @param optional le jeu peut démarrer sans elle
+     * @param sps      numéros de release SPS acceptés ({@link fr.eloane.kit.adf.IpfImage#release()}) ;
+     *                 un ADF, qui n'en a pas, ne remplit jamais ce critère
+     * @param spsDisk  numéro de la disquette dans la release
+     *                 ({@link fr.eloane.kit.adf.IpfImage#diskNumber()}, 0 pour un jeu à une disquette) ;
+     *                 un ADF ne remplit jamais ce critère
      */
     public record DiskSpec(String id, String label, List<String> sha256, Optional<String> volume,
-                           Optional<String> bootId, List<String> files, boolean optional) {
+                           Optional<String> bootId, List<String> files, boolean optional,
+                           List<Integer> sps, Optional<Integer> spsDisk) {
 
         public DiskSpec {
             sha256 = Collections.unmodifiableList(sha256.stream().map(h -> h.toLowerCase(Locale.ROOT).trim()).collect(Collectors.toList()));
             files = List.copyOf(files);
+            sps = List.copyOf(sps);
+        }
+
+        /** Une disquette sans critère SPS. */
+        public DiskSpec(String id, String label, List<String> sha256, Optional<String> volume,
+                        Optional<String> bootId, List<String> files, boolean optional) {
+            this(id, label, sha256, volume, bootId, files, optional, List.of(), Optional.empty());
         }
 
         /** Vrai si au moins un critère d'identification est renseigné. */
         public boolean hasCriteria() {
-            return !sha256.isEmpty() || volume.isPresent() || bootId.isPresent() || !files.isEmpty();
+            return !sha256.isEmpty() || volume.isPresent() || bootId.isPresent() || !files.isEmpty()
+                    || hasSpsCriteria();
+        }
+
+        /** Vrai si la disquette est identifiée par son numéro SPS : seule une image IPF peut convenir. */
+        public boolean hasSpsCriteria() {
+            return !sps.isEmpty() || spsDisk.isPresent();
         }
     }
 
@@ -265,7 +286,9 @@ public record PortConfig(String game, String id, Data data, boolean render3d, St
             String diskId = str(m, "id").orElse("disk" + n);
             disks.add(new DiskSpec(diskId, str(m, "label").orElse("Disk " + n),
                     strings(m.get("sha256"), "sha256"), str(m, "volume"), str(m, "bootId"),
-                    strings(m.get("files"), "files"), bool(m, "optional", false)));
+                    strings(m.get("files"), "files"), bool(m, "optional", false),
+                    integers(m.get("sps"), "sps"),
+                    Optional.ofNullable(m.get("spsDisk")).map(v -> integer(v, "spsDisk"))));
         }
 
         Optional<Download> download = Optional.empty();
@@ -337,6 +360,25 @@ public record PortConfig(String game, String id, Data data, boolean render3d, St
             throw new IllegalArgumentException(FILE_NAME + " : " + where + " doit être un tableau");
         }
         return (List<Object>) o;
+    }
+
+    /** Un entier positif ou nul, ou une liste d'entiers. */
+    private static List<Integer> integers(Object o, String where) {
+        if (o instanceof Long) {
+            return List.of(integer(o, where));
+        }
+        List<Integer> out = new ArrayList<>();
+        for (Object v : list(o, where)) {
+            out.add(integer(v, where));
+        }
+        return out;
+    }
+
+    private static int integer(Object o, String where) {
+        if (!(o instanceof Long) || (Long) o < 0 || (Long) o > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(FILE_NAME + " : " + where + " doit être un entier positif ou nul");
+        }
+        return ((Long) o).intValue();
     }
 
     private static List<String> strings(Object o, String where) {

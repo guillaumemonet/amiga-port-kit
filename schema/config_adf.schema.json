@@ -50,8 +50,16 @@
                   { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
                   { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" } }
                 ],
-                "description": "Empreintes acceptées de l'image entière."
+                "description": "Empreintes acceptées de l'image ADF entière (pour un IPF : de l'ADF décodé). Pour un IPF sans aucune piste AmigaDOS : empreinte du fichier .ipf lui-même."
               },
+              "sps": {
+                "oneOf": [
+                  { "type": "integer", "minimum": 0 },
+                  { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+                ],
+                "description": "Numéros de release SPS acceptés, inscrits dans l'image IPF. Un ADF n'en a pas : il ne remplit jamais ce critère."
+              },
+              "spsDisk": { "type": "integer", "minimum": 0, "description": "Numéro de la disquette dans la release SPS, inscrit dans l'image IPF (0 pour un jeu à une seule disquette). Un ADF ne remplit jamais ce critère." },
               "volume": { "type": "string", "description": "Nom du volume AmigaDOS." },
               "bootId": { "type": "string", "maxLength": 4, "description": "Début de l'amorce (DOS, CYT2…)." },
               "files": { "type": "array", "items": { "type": "string" }, "description": "Fichiers qui doivent exister sur le volume AmigaDOS ou, sur une disquette « Sensi disk » (sans AmigaDOS), dans son répertoire." },

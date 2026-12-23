@@ -11,8 +11,9 @@ que chaque portage refaisait de son côté, écrit une fois.
 - **Lecture des disquettes** : images ADF (DD et HD), AmigaDOS OFS/FFS avec modes international
   et cache de répertoires, sous-répertoires, liens, accès brut aux secteurs et aux pistes pour les
   jeux à chargeur maison, archives `.adz` et `.zip`, images **IPF** (SPS) décodées en
-  ADF (l'IPF reste accessible par `Adf.ipf()` et l'import le garde tel quel, pour les pistes
-  au format maison), disquettes « Sensi disk » (sans AmigaDOS).
+  ADF (l'IPF reste accessible par `Adf.ipf()` et l'import le garde tel quel ;
+  les disquettes entièrement au format maison sont acceptées aussi, leurs pistes MFM se lisant par
+  `Adf.ipf()`), disquettes « Sensi disk » (sans AmigaDOS).
 - **Archives LHA** (`-lh0-`, `-lh5-`, CRC vérifiés) pour les jeux publiés en installation sur
   disque dur, comme sur Aminet (format `"files"`).
 - **Images de CD-ROM** (ISO 9660, noms Rock Ridge) : `.iso`, ou piste brute `.bin` d'un couple
@@ -62,12 +63,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.4")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.4")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.10.4")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.4")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.4")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.4"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.11.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.11.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.11.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.11.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.11.0")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.11.0"))            // ADF synthétiques
 }
 ```
 
@@ -109,8 +110,18 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
 ```
 
 - Sans `disks`, tout ADF valide convient (le premier dossier qui en contient est retenu).
-- Les critères d'une disquette (`sha256`, `volume`, `bootId`, `files`) doivent tous correspondre ;
-  `sha256` accepte plusieurs empreintes (versions, copies).
+- Les critères d'une disquette (`sha256`, `sps`, `spsDisk`, `volume`, `bootId`, `files`) doivent
+  tous correspondre ; `sha256` et `sps` acceptent plusieurs valeurs (versions, copies).
+- **Images IPF** (Software Preservation Society) : `sps` est le numéro de release et `spsDisk` le
+  numéro de la disquette (0 pour un jeu à une seule disquette), inscrits dans le fichier par la SPS.
+  Un ADF n'en a pas et ne remplit jamais ces critères :
+  ```json
+  { "id": "disk2", "label": "Disk 2", "sps": 9999, "spsDisk": 2 }
+  ```
+  Quand le portage a besoin de l'IPF, préférer `sps` + `spsDisk` comme critère principal, `sha256`
+  en complément. Une disquette sans aucune piste AmigaDOS est acceptée : `Adf.tracksOnly()` est
+  vrai, son image est vide, son `sha256` est celui du fichier `.ipf`, et le jeu lit ses pistes MFM
+  par `adf.ipf().get().track(cylindre, tête)`.
 - `"format": "none"` : jeu sans disquette (le logo s'affiche, puis le jeu démarre).
 - `"format": "files"` : jeu installé sur disque dur, publié en archives LHA ou ZIP. `data.files` décrit le dossier attendu :
   ```json

@@ -161,6 +161,53 @@ class AdfTest {
     }
 
     @Test
+    void unreadableZipEntryDoesNotHideTheOthers(@TempDir Path dir) throws IOException {
+        byte[] good = AdfBuilder.ofs("DiskA").build();
+        Path zipFile = dir.resolve("game.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(zipFile))) {
+            zip.putNextEntry(new ZipEntry("huge.adf"));
+            zip.write(new byte[4 * 1024 * 1024]);
+            zip.putNextEntry(new ZipEntry("short.adf"));
+            zip.write(new byte[1000]);
+            zip.putNextEntry(new ZipEntry("bad.ipf"));
+            zip.write("CAPS????????".getBytes(StandardCharsets.ISO_8859_1));
+            zip.putNextEntry(new ZipEntry("Disk1.adf"));
+            zip.write(good);
+        }
+        List<String> problems = new java.util.ArrayList<>();
+        List<Adf> disks = AdfImages.read(zipFile, problems);
+        assertEquals(List.of("Disk1.adf"), disks.stream().map(Adf::name).toList());
+        assertEquals(3, problems.size(), problems.toString());
+        assertTrue(problems.get(0).startsWith("game.zip : huge.adf : "), problems.get(0));
+        assertTrue(problems.get(1).startsWith("game.zip : short.adf : "), problems.get(1));
+        assertTrue(problems.get(2).startsWith("game.zip : bad.ipf : "), problems.get(2));
+        assertEquals("Disk1.adf", AdfImages.read(zipFile).get(0).name());
+
+        // Archive coupée : les disquettes déjà lues restent.
+        ByteArrayOutputStream two = new ByteArrayOutputStream();
+        byte[] noise = new byte[Adf.DD_SIZE];
+        new java.util.Random(3).nextBytes(noise);
+        try (ZipOutputStream zip = new ZipOutputStream(two)) {
+            zip.putNextEntry(new ZipEntry("Disk1.adf"));
+            zip.write(good);
+            zip.putNextEntry(new ZipEntry("Disk2.adf"));
+            zip.write(noise);
+        }
+        byte[] cut = java.util.Arrays.copyOf(two.toByteArray(), two.size() - 100_000);
+        problems.clear();
+        assertEquals(1, AdfImages.read("cut.zip", new java.io.ByteArrayInputStream(cut), problems).size());
+        assertEquals(1, problems.size(), problems.toString());
+
+        // Aucune disquette lisible : erreur, comme avant.
+        Path badZip = dir.resolve("bad.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(badZip))) {
+            zip.putNextEntry(new ZipEntry("short.adf"));
+            zip.write(new byte[1000]);
+        }
+        assertThrows(AdfFormatException.class, () -> AdfImages.read(badZip));
+    }
+
+    @Test
     void hashMatchesAmigaDos() {
         // Valeurs calculées avec l'algorithme de la ROM (h = len ; h = (h*13 + toupper(c)) & 0x7ff ; h % 72).
         assertEquals(Adf.hash("S", false), Adf.hash("s", false));

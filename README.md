@@ -11,7 +11,8 @@ every port used to rewrite on its own, written once.
 - **Disk reading**: ADF images (DD and HD), AmigaDOS OFS/FFS with international and directory
   cache modes, subdirectories, links, raw sector and track access for games with a custom loader,
   `.adz` and `.zip` archives, **IPF** images (SPS) decoded to ADF (the IPF stays available through `Adf.ipf()` and the
-  import keeps it as is, for custom-format tracks), "Sensi disk" disks (no AmigaDOS).
+  import keeps it as is; disks entirely in a custom format are accepted too, their MFM tracks being
+  read with `Adf.ipf()`), "Sensi disk" disks (no AmigaDOS).
 - **LHA archives** (`-lh0-`, `-lh5-`, CRC checked) for games published as a hard-disk
   installation, as on Aminet (`"files"` format).
 - **CD-ROM images** (ISO 9660, Rock Ridge names): `.iso`, or the raw `.bin` track of a bin/cue
@@ -59,12 +60,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.4")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.4")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.10.4")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.4")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.4")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.4"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.11.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.11.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.11.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.11.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.11.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.11.0"))            // synthetic ADFs
 }
 ```
 
@@ -106,8 +107,18 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
 ```
 
 - Without `disks`, any valid ADF will do (the first folder that contains some is used).
-- A disk's criteria (`sha256`, `volume`, `bootId`, `files`) must all match; `sha256` accepts
-  several hashes (versions, copies).
+- A disk's criteria (`sha256`, `sps`, `spsDisk`, `volume`, `bootId`, `files`) must all match;
+  `sha256` and `sps` accept several values (versions, copies).
+- **IPF images** (Software Preservation Society): `sps` is the release number and `spsDisk` the disk
+  number (0 for a single-disk game), both written in the file by the SPS. An ADF has neither and
+  never matches them:
+  ```json
+  { "id": "disk2", "label": "Disk 2", "sps": 9999, "spsDisk": 2 }
+  ```
+  When the port needs the IPF, prefer `sps` + `spsDisk` as the main criterion, with `sha256` as a
+  complement. A disk with no AmigaDOS track at all is accepted: `Adf.tracksOnly()` is true, its
+  image is empty, its `sha256` is that of the `.ipf` file, and the game reads its MFM tracks with
+  `adf.ipf().get().track(cylinder, head)`.
 - `"format": "none"`: game without disks (the logo is shown, then the game starts).
 - `"format": "files"`: game installed on hard disk, published as LHA or ZIP archives. `data.files` describes the expected folder:
   ```json

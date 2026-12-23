@@ -2,6 +2,7 @@ package fr.eloane.kit.data;
 
 import fr.eloane.kit.adf.Adf;
 import fr.eloane.kit.adf.AdfImages;
+import fr.eloane.kit.adf.IpfImage;
 import fr.eloane.kit.adf.SensiDisk;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,8 +23,8 @@ import java.util.stream.Stream;
  * {@code config_adf.json}.
  *
  * <ul>
- *   <li>Avec une liste {@code data.disks}, chaque image est comparée aux critères (sha256, volume,
- *       amorce, fichiers présents sur le volume AmigaDOS ou dans le répertoire d'une disquette
+ *   <li>Avec une liste {@code data.disks}, chaque image est comparée aux critères (sha256, numéro
+ *       SPS d'une image IPF, volume, amorce, fichiers présents sur le volume AmigaDOS ou dans le répertoire d'une disquette
  *       « Sensi disk », {@link SensiDisk}) ; la recherche s'arrête dès que toutes les disquettes sont
  *       trouvées.</li>
  *   <li>Sans liste, toutes les images valides du premier dossier qui en contient sont retenues,
@@ -83,14 +84,15 @@ public final class DiskScanner {
                 progress.update(fraction(done, total), file.getFileName().toString());
                 List<Adf> images;
                 try {
-                    images = AdfImages.read(file);
+                    images = AdfImages.read(file, problems);
                 } catch (IOException | RuntimeException ex) {
                     problems.add(file + " : " + ex.getMessage());
                     images = List.of();
                 }
                 done += size(file);
                 for (Adf adf : images) {
-                    if (!seen.add(adf.sha256())) {
+                    boolean newImage = !seen.contains(adf.sha256());
+                    if (!addNew(seen, adf) || (anyMode && !newImage)) {
                         continue;
                     }
                     if (anyMode) {
@@ -99,7 +101,10 @@ public final class DiskScanner {
                                 Optional.empty(), Optional.empty(), List.of(), false);
                         anyDisks.add(new DiskSet.Disk(spec, adf, file));
                     } else {
-                        match(adf, specs, assigned).ifPresent(spec -> assigned.put(spec, new DiskSet.Disk(spec, adf, file)));
+                        // IPF d'une image déjà vue en ADF : elle n'apporte que son numéro SPS.
+                        List<PortConfig.DiskSpec> candidates = newImage ? specs
+                                : specs.stream().filter(PortConfig.DiskSpec::hasSpsCriteria).collect(Collectors.toList());
+                        match(adf, candidates, assigned).ifPresent(spec -> assigned.put(spec, new DiskSet.Disk(spec, adf, file)));
                         if (assigned.size() == specs.size()) {
                             break scan;
                         }
@@ -177,6 +182,20 @@ public final class DiskScanner {
                 .orElseGet(() -> new ScanResult(DiskSet.empty(), List.of(), !data.required(), searched, problems));
     }
 
+    /**
+     * Note une image dans {@code seen} et dit si elle est nouvelle. L'identité est
+     * {@link Adf#sha256()} ; une image IPF est aussi nouvelle si seul un ADF de même contenu, ou l'IPF
+     * d'une autre disquette SPS, a été vu : son numéro SPS et ses pistes au format maison n'y sont pas.
+     */
+    static boolean addNew(Set<String> seen, Adf adf) {
+        boolean added = seen.add(adf.sha256());
+        if (adf.ipf().isPresent()) {
+            IpfImage ipf = adf.ipf().get();
+            added |= seen.add("ipf:" + ipf.release() + ":" + ipf.revision() + ":" + ipf.diskNumber() + ":" + adf.sha256());
+        }
+        return added;
+    }
+
     /** La disquette attendue à laquelle une image correspond, parmi celles pas encore trouvées. */
     static Optional<PortConfig.DiskSpec> match(Adf adf, List<PortConfig.DiskSpec> specs,
                                                Map<PortConfig.DiskSpec, ?> assigned) {
@@ -201,6 +220,16 @@ public final class DiskScanner {
     public static boolean matches(Adf adf, PortConfig.DiskSpec spec) {
         if (!spec.sha256().isEmpty() && !spec.sha256().contains(adf.sha256())) {
             return false;
+        }
+        if (spec.hasSpsCriteria()) { // un ADF ordinaire n'a pas de numéro SPS
+            if (!adf.ipf().isPresent()) {
+                return false;
+            }
+            IpfImage ipf = adf.ipf().get();
+            if ((!spec.sps().isEmpty() && !spec.sps().contains(ipf.release()))
+                    || (spec.spsDisk().isPresent() && spec.spsDisk().get() != ipf.diskNumber())) {
+                return false;
+            }
         }
         if (spec.volume().isPresent()
                 && !adf.volumeName().map(v -> v.trim().equalsIgnoreCase(spec.volume().get().trim())).orElse(false)) {

@@ -26,6 +26,10 @@ import java.util.Optional;
  *       {@link #sectors}, {@link #track}, {@link #buffer}.</li>
  * </ul>
  *
+ * <p>Une disquette lue dans un {@code .ipf} dont aucune piste n'est au format AmigaDOS est « pistes
+ * seulement » ({@link #tracksOnly()}) : son image ne contient que des zéros, et le jeu lit ses
+ * pistes MFM par {@link #ipf()}.
+ *
  * <p>Les chemins sont séparés par {@code /} et, comme sous AmigaDOS, la casse ne compte pas. Un
  * préfixe de volume ({@code "DEMO:"}) est accepté et ignoré.
  *
@@ -82,13 +86,16 @@ public final class Adf {
     private final int root;
     /** L'image IPF dont les pistes AmigaDOS ont donné celle-ci ; null pour un ADF ordinaire. */
     private final IpfImage ipf;
+    /** Aucune piste AmigaDOS : l'image est vide, seul l'IPF a du contenu. */
+    private final boolean tracksOnly;
 
-    private Adf(String name, byte[] image, IpfImage ipf) {
+    private Adf(String name, byte[] image, IpfImage ipf, boolean tracksOnly) {
         this.name = name;
         this.image = image;
         this.blocks = image.length / BLOCK_SIZE;
         this.root = blocks >= HD_BLOCKS ? HD_BLOCKS / 2 : DD_BLOCKS / 2;
         this.ipf = ipf;
+        this.tracksOnly = tracksOnly;
     }
 
     /**
@@ -114,12 +121,17 @@ public final class Adf {
             throw new AdfFormatException(name + " : " + image.length + " octets, ce n'est pas une image"
                     + " de disquette (" + DD_SIZE + " ou " + HD_SIZE + " attendus)");
         }
-        return new Adf(name, image.clone(), null);
+        return new Adf(name, image.clone(), null, false);
     }
 
     /** Pour {@link IpfImage#toAdf()} : l'ADF décodé, qui garde l'IPF d'origine. */
     static Adf fromIpf(String name, byte[] image, IpfImage ipf) throws AdfFormatException {
-        return new Adf(name, of(name, image).image, ipf);
+        return new Adf(name, of(name, image).image, ipf, false);
+    }
+
+    /** Pour {@link AdfImages} : une disquette entièrement au format maison, à l'image vide. */
+    static Adf tracksOnly(String name, IpfImage ipf) {
+        return new Adf(name, new byte[DD_SIZE], ipf, true);
     }
 
     /** Lit un fichier {@code .adf}, {@code .adz} ou {@code .adf.gz}. Voir {@link AdfImages}. */
@@ -158,10 +170,14 @@ public final class Adf {
         return isHd() ? 22 : 11;
     }
 
-    /** Empreinte SHA-256 de l'image entière, en hexadécimal minuscule. */
+    /**
+     * Empreinte SHA-256 de l'image entière, en hexadécimal minuscule. Pour une disquette « pistes
+     * seulement » ({@link #tracksOnly()}), dont l'image est vide, c'est l'empreinte du fichier
+     * {@code .ipf} lui-même.
+     */
     public String sha256() {
         try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(image);
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(tracksOnly ? ipf.bytes() : image);
             StringBuilder sb = new StringBuilder(64);
             for (byte b : d) {
                 sb.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
@@ -174,9 +190,12 @@ public final class Adf {
 
     // ------------------------------------------------------------------ bloc d'amorce
 
-    /** Les quatre premiers octets du bloc d'amorce, par exemple {@code "DOS\1"} ou une signature maison. */
+    /**
+     * Les quatre premiers octets du bloc d'amorce, par exemple {@code "DOS\1"} ou une signature
+     * maison. Vide pour une disquette « pistes seulement » ({@link #tracksOnly()}).
+     */
     public String bootId() {
-        return new String(image, 0, 4, StandardCharsets.ISO_8859_1);
+        return tracksOnly ? "" : new String(image, 0, 4, StandardCharsets.ISO_8859_1);
     }
 
     /** Type DOS (« DOS » suivi d'un octet d'options), ou -1 si l'amorce n'est pas AmigaDOS. */
@@ -254,6 +273,15 @@ public final class Adf {
      */
     public Optional<IpfImage> ipf() {
         return Optional.ofNullable(ipf);
+    }
+
+    /**
+     * Vrai pour une disquette lue dans un {@code .ipf} dont aucune piste n'est au format AmigaDOS :
+     * {@link #ipf()} est présent et porte tout le contenu ; l'image, elle, ne contient que des zéros
+     * (ni amorce, ni système de fichiers, ni nom de volume).
+     */
+    public boolean tracksOnly() {
+        return tracksOnly;
     }
 
     /** Vue en lecture seule de l'image, sans copie. */
@@ -592,6 +620,9 @@ public final class Adf {
 
     @Override
     public String toString() {
+        if (tracksOnly) {
+            return "Adf[" + name + ", pistes seulement, SPS " + ipf.release() + "." + ipf.diskNumber() + "]";
+        }
         return "Adf[" + name + ", " + (isHd() ? "HD" : "DD") + ", " + bootId().replaceAll("[^\\x20-\\x7e]", "?")
                 + volumeName().map(v -> ", " + v).orElse("") + "]";
     }

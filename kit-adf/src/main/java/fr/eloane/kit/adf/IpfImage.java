@@ -18,7 +18,9 @@ import java.util.zip.CRC32;
  *       chargeur maison qui décodent leurs pistes eux-mêmes ;</li>
  *   <li>{@link #toAdf()} décode les pistes AmigaDOS (synchro {@code $4489}, 11 ou 22 secteurs) en
  *       image ADF ordinaire : c'est ainsi qu'{@link AdfImages} lit un {@code .ipf} ; l'ADF obtenu
- *       garde l'IPF ({@link Adf#ipf()}), et un import range le fichier {@code .ipf} tel quel.</li>
+ *       garde l'IPF ({@link Adf#ipf()}), et un import range le fichier {@code .ipf} tel quel ;</li>
+ *   <li>{@link #release()} et {@link #diskNumber()} identifient la disquette : ils sont inscrits
+ *       dans le fichier par la SPS et ne dépendent pas du contenu des pistes.</li>
  * </ul>
  *
  * <p>Les encodeurs CAPS (1) et SPS (2) sont pris en charge. Les zones « floues » (bits faibles des
@@ -137,15 +139,28 @@ public final class IpfImage {
     private final int encoder;
     private final int minCylinder;
     private final int maxCylinder;
+    private final int release;
+    private final int revision;
+    private final long originCrc;
+    private final int diskNumber;
     private final Map<Integer, MfmTrack> tracks = new TreeMap<>();
     /** Le fichier IPF tel quel, pour le ranger sans perte (import). */
     private byte[] data;
 
-    private IpfImage(String name, int encoder, int minCylinder, int maxCylinder) {
+    /**
+     * @param info enregistrement INFO, en mots de 32 bits : type, encodeur, révision de l'encodeur,
+     *             release, révision, CRC d'origine, premier et dernier cylindres, première et dernière
+     *             faces, date, heure, plateformes (4 mots), numéro de disquette, auteur, réservé
+     */
+    private IpfImage(String name, int[] info) {
         this.name = name;
-        this.encoder = encoder;
-        this.minCylinder = minCylinder;
-        this.maxCylinder = maxCylinder;
+        this.encoder = info[1];
+        this.release = info[3];
+        this.revision = info[4];
+        this.originCrc = info[5] & 0xffffffffL;
+        this.minCylinder = info[6];
+        this.maxCylinder = info[7];
+        this.diskNumber = info.length > 16 ? info[16] : 0;
     }
 
     /** Lit un fichier {@code .ipf}. */
@@ -230,7 +245,7 @@ public final class IpfImage {
         if (enc != 1 && enc != 2) {
             throw new AdfFormatException(name + " : encodeur IPF " + enc + " non pris en charge");
         }
-        IpfImage img = new IpfImage(name, enc, info[6], info[7]);
+        IpfImage img = new IpfImage(name, info);
         img.data = data.clone();
         for (Map.Entry<Integer, int[]> e : imges.entrySet()) {
             byte[] d = datas.get(e.getKey());
@@ -264,6 +279,59 @@ public final class IpfImage {
         return maxCylinder;
     }
 
+    /**
+     * Numéro de release SPS, tel qu'inscrit par la Software Preservation Society : il désigne un
+     * jeu dans une édition donnée, et toutes les disquettes de cette édition le partagent.
+     */
+    public int release() {
+        return release;
+    }
+
+    /** Révision de la release SPS, telle qu'inscrite par la Software Preservation Society. */
+    public int revision() {
+        return revision;
+    }
+
+    /**
+     * Numéro de la disquette dans la release (1, 2…), tel qu'inscrit par la Software Preservation
+     * Society ; 0 pour un jeu à une seule disquette.
+     */
+    public int diskNumber() {
+        return diskNumber;
+    }
+
+    /** CRC du relevé d'origine (32 bits non signés), tel qu'inscrit par la Software Preservation Society. */
+    public long originCrc() {
+        return originCrc;
+    }
+
+    /**
+     * Vrai si au moins un secteur AmigaDOS est lisible. Faux pour une disquette entièrement au
+     * format maison : {@link #toAdf()} la refuse, {@link AdfImages} la rend « pistes seulement »
+     * ({@link Adf#tracksOnly()}).
+     */
+    public boolean hasDosTracks() {
+        int spt = sectorsPerTrack();
+        for (MfmTrack t : tracks.values()) {
+            for (byte[] s : t.dosSectors(spt)) {
+                if (s != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 22 secteurs par piste en HD, reconnue à la longueur des pistes ; 11 en DD. */
+    private int sectorsPerTrack() {
+        for (MfmTrack t : tracks.values()) {
+            if (t.bitLength() > 150_000) {
+                return 22;
+            }
+        }
+        return 11;
+    }
+
     /** Le flux MFM d'une piste, ou {@code null} si elle n'est pas enregistrée (piste vide). */
     public MfmTrack track(int cylinder, int head) {
         return tracks.get(cylinder * 2 + head);
@@ -275,13 +343,7 @@ public final class IpfImage {
      * AmigaDOS (disquette entièrement au format maison).
      */
     public byte[] toAdfImage() throws AdfFormatException {
-        int spt = 11;
-        for (MfmTrack t : tracks.values()) {
-            if (t.bitLength() > 150_000) {
-                spt = 22;
-                break;
-            }
-        }
+        int spt = sectorsPerTrack();
         int cylinders = Adf.CYLINDERS;
         byte[][][] decoded = new byte[(maxCylinder + 1) * 2][][];
         int found = 0;
@@ -315,11 +377,17 @@ public final class IpfImage {
     /**
      * L'image ADF décodée (voir {@link #toAdfImage()}), nommée d'après l'IPF en {@code .adf}. Elle
      * garde cette image IPF : {@link Adf#ipf()}.
+     *
+     * @throws AdfFormatException si aucune piste n'est au format AmigaDOS ; {@link AdfImages} accepte
+     *                            ces disquettes
      */
     public Adf toAdf() throws AdfFormatException {
-        String n = name.toLowerCase(java.util.Locale.ROOT).endsWith(".ipf")
+        return Adf.fromIpf(adfName(), toAdfImage(), this);
+    }
+
+    private String adfName() {
+        return name.toLowerCase(java.util.Locale.ROOT).endsWith(".ipf")
                 ? name.substring(0, name.length() - 4) + ".adf" : name;
-        return Adf.fromIpf(n, toAdfImage(), this);
     }
 
     // --- reconstruction du flux d'une piste ---
@@ -469,8 +537,15 @@ public final class IpfImage {
         }
     }
 
-    /** Pour {@link AdfImages} : lit l'IPF et rend l'ADF décodé. */
+    /**
+     * Pour {@link AdfImages} : lit l'IPF et rend l'ADF décodé, ou une disquette « pistes seulement »
+     * si toutes ses pistes sont au format maison. Un IPF sans aucune piste reste une erreur.
+     */
     static Adf decodeToAdf(String name, byte[] data) throws IOException {
-        return of(name, data).toAdf();
+        IpfImage ipf = of(name, data);
+        if (ipf.tracks.isEmpty()) {
+            throw new AdfFormatException(name + " : aucune piste dans l'image IPF");
+        }
+        return ipf.hasDosTracks() ? ipf.toAdf() : Adf.tracksOnly(ipf.adfName(), ipf);
     }
 }

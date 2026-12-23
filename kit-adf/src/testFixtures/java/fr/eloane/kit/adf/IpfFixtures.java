@@ -2,6 +2,7 @@ package fr.eloane.kit.adf;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.function.IntPredicate;
 import java.util.zip.CRC32;
 
 /**
@@ -10,6 +11,9 @@ import java.util.zip.CRC32;
  * octets du secteur en bits impairs et pairs, à encoder en MFM). Aucune image réelle n'est utilisée.
  */
 public final class IpfFixtures {
+
+    /** CRC du relevé d'origine inscrit dans les images synthétiques. */
+    public static final long ORIGIN_CRC = 0xCAFE1234L;
 
     private IpfFixtures() {
     }
@@ -25,22 +29,39 @@ public final class IpfFixtures {
      * quelconques), sans secteur AmigaDOS ; {@code -1} : aucune.
      */
     public static byte[] fromAdf(byte[] adf, int customTrack) {
+        return build(adf, t -> t == customTrack, 9999, 1, 0);
+    }
+
+    /** Comme {@link #fromAdf(byte[])}, avec l'identité SPS inscrite dans l'enregistrement INFO. */
+    public static byte[] fromAdf(byte[] adf, int release, int revision, int diskNumber) {
+        return build(adf, t -> false, release, revision, diskNumber);
+    }
+
+    /** Un IPF dont les 160 pistes sont au format maison : aucun secteur AmigaDOS. */
+    public static byte[] custom(int release, int revision, int diskNumber) {
+        return build(null, t -> true, release, revision, diskNumber);
+    }
+
+    private static byte[] build(byte[] adf, IntPredicate customTrack, int release, int revision, int diskNumber) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         record(out, "CAPS", new byte[0]);
         int[] info = new int[21];
         info[0] = 1;   // disquette
         info[1] = 1;   // encodeur CAPS
         info[2] = 1;
-        info[3] = 9999;
+        info[3] = release;
+        info[4] = revision;
+        info[5] = (int) ORIGIN_CRC;
         info[6] = 0;
         info[7] = 79;
         info[8] = 0;
         info[9] = 1;
+        info[16] = diskNumber;
         record(out, "INFO", ints(info));
         ByteArrayOutputStream dataRecs = new ByteArrayOutputStream();
         for (int t = 0; t < 160; t++) {
             byte[][] blocks;
-            if (t == customTrack) {
+            if (customTrack.test(t)) {
                 byte[] payload = "custom track data".getBytes(StandardCharsets.ISO_8859_1);
                 blocks = new byte[][]{block(new byte[]{0x44, (byte) 0x89, 0x44, (byte) 0x89}, payload)};
             } else {
