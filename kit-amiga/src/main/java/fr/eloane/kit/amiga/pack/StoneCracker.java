@@ -49,6 +49,9 @@ import java.util.List;
  *                 hunk visé, puis un mot long (octet haut : largeur des écarts, reste : première
  *                 position) et les écarts jusqu'aux positions suivantes
  * </pre>
+ * Cette partie ne vient pas d'{@code ancient}, qui ne traite que le bloc {@code S404} : la
+ * disposition ci-dessus a été relevée en étudiant le dépackeur d'un exécutable packé (désassemblage
+ * compris), et le code est écrit d'après cette description, sans reprise du sien.
  */
 public final class StoneCracker {
 

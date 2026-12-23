@@ -15,15 +15,16 @@ import java.util.Arrays;
  * Chaque bloc commence par :
  * <ol>
  * <li>16 bits : nombre de symboles du bloc ;</li>
- * <li>l'arbre « pt » de 19 longueurs ({@code read_pt_len(19, 5, 3)} de {@code huf.c}) ;</li>
- * <li>les 510 longueurs littéraux/longueurs, codées avec cet arbre ({@code read_c_len}) ;</li>
- * <li>l'arbre des positions ({@code read_pt_len(np, pbit, -1)}).</li>
+ * <li>l'arbre « pt » de 19 longueurs au plus (nombre sur 5 bits ; après la troisième, 2 bits
+ *     donnent 0 à 3 longueurs nulles) ;</li>
+ * <li>les 510 longueurs littéraux/longueurs, codées avec cet arbre ;</li>
+ * <li>l'arbre des positions ({@code np} longueurs au plus, nombre sur 4 ou 5 bits).</li>
  * </ol>
  * Symbole &lt; 256 : un littéral ; sinon une recopie de {@code symbole - 253} octets (3 à 256),
  * dont la distance suit, codée par classe : classe {@code p} → {@code (1 << p-1) + p-1 bits},
  * et la copie part de {@code distance + 1} octets en arrière.
  *
- * <p>La fenêtre est <b>pré-remplie d'espaces</b> (comme {@code slide.c}) : une recopie peut viser
+ * <p>La fenêtre est <b>pré-remplie d'espaces</b> : une recopie peut viser
  * « avant le début » du fichier, et doit alors rendre des espaces.
  *
  * <h2>Les méthodes</h2>
@@ -138,8 +139,8 @@ public final class Lzh {
 
     /** Un décodage : état du lecteur de bits, des trois tables et de la fenêtre. */
     private static final class Decoder {
-        private static final int LITERALS = 510;            // NC = 256 + 256 - 3 + 1
-        private static final int PRE = 19;                  // NT
+        private static final int LITERALS = 510;            // 256 littéraux et 254 longueurs de copie
+        private static final int PRE = 19;
 
         private final Input in;
         private final Output out;
@@ -235,7 +236,7 @@ public final class Lzh {
             }
         }
 
-        /** {@code read_pt_len} : longueurs en 3 bits, prolongées en unaire au-delà de 6. */
+        /** Longueurs en 3 bits, prolongées en unaire au-delà de 6. */
         private void readLengths(Huffman h, int max, int bitsOfCount, int special) throws IOException {
             int n = read(bitsOfCount);
             if (n == 0) {
@@ -264,7 +265,7 @@ public final class Lzh {
             h.build();
         }
 
-        /** {@code read_c_len} : les 510 longueurs, avec des séries de zéros (symboles 0, 1, 2). */
+        /** Les 510 longueurs, avec des séries de zéros (symboles 0, 1, 2). */
         private void readCodes() throws IOException {
             int n = read(9);
             if (n == 0) {

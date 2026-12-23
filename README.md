@@ -58,12 +58,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.2")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.2")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.10.2")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.2")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.2")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.2"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.3")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.3")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.10.3")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.3")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.3")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.3"))            // synthetic ADFs
 }
 ```
 
@@ -355,8 +355,8 @@ every second: target, queue, device latency, underruns, correction, rendering ti
   written from the public MMD format and the behaviour noted on the original replayer, without
   reusing its code: PAL CIA timer, arpeggio order, vibrato and tremolo depths, hold/decay, hex or decimal volumes.
 - `Rjp1` (since 0.10.0): RJP1 replayer (Richard Joseph's format: `.sng`
-  score + `.ins` samples, read by `Rjp1Song`), written from a description of the replay routine
-  (not from another implementation): one step per frame, envelopes, vibrato and tremolo
+  score + `.ins` samples, read by `Rjp1Song`), written from a description of the format and
+  behaviour made by studying the original replayer (disassembly included), without reusing its code: one step per frame, envelopes, vibrato and tremolo
   tables, 16.16 glide, per-channel fade volumes, the note starting one frame after its step as on the
   Amiga, and sound effects played as patterns of the song by a second set of registers
   (`sound(channel, pattern)`) while the music of that channel goes on silently.

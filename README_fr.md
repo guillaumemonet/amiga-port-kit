@@ -61,12 +61,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.2")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.2")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.10.2")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.2")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.2")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.2"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.3")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.3")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.10.3")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.3")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.3")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.3"))            // ADF synthétiques
 }
 ```
 
@@ -372,8 +372,9 @@ calcul d'un pas.
   d'origine, sans reprise de son code : minuterie CIA PAL, ordre de l'arpège, profondeurs du vibrato et du trémolo,
   maintien et extinction, volumes en hexadécimal ou en décimal.
 - `Rjp1` (depuis 0.10.0) : lecteur RJP1 (format de Richard Joseph :
-  partition `.sng` et échantillons `.ins`, lus par `Rjp1Song`), écrit d'après la description de la
-  routine de lecture (et non d'après un autre lecteur) : un pas par image, enveloppes, tables de
+  partition `.sng` et échantillons `.ins`, lus par `Rjp1Song`), écrit d'après une description du
+  format et du comportement établie en étudiant le lecteur d'origine (désassemblage compris), sans
+  reprise de son code : un pas par image, enveloppes, tables de
   vibrato et de trémolo, glissando 16.16, volumes de fondu par voie, note qui part une image après
   son pas comme sur l'Amiga, et bruitages joués comme des motifs du morceau par un second jeu de
   registres (`sound(voie, motif)`) pendant que la musique de la voie avance en silence.

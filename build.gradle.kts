@@ -9,7 +9,7 @@ plugins {
 
 allprojects {
     group = "fr.eloane.kit"
-    version = "0.10.2"
+    version = "0.10.3"
     repositories {
         google()
         mavenCentral()

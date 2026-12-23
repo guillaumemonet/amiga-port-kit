@@ -3,7 +3,9 @@ package fr.eloane.kit.audio;
 import java.io.IOException;
 
 /**
- * Lecteur de morceaux RJP1 ({@link Rjp1Song}), écrit d'après la description de son comportement : un pas par image (50 Hz), séquences de motifs par voie,
+ * Lecteur de morceaux RJP1 ({@link Rjp1Song}), écrit d'après une description du
+ * format et du comportement du lecteur d'origine, établie en étudiant ce lecteur (désassemblage
+ * compris), sans reprise de son code : un pas par image (50 Hz), séquences de motifs par voie,
  * enveloppes de volume en trois phases plus relâchement, vibrato et trémolo par table, glissando
  * 16.16, volumes de fondu par voie, et bruitages : un motif du morceau joué sur une voie par un
  * second jeu de registres, pendant que la musique de cette voie avance en silence.
@@ -168,7 +170,7 @@ public final class Rjp1 extends Replayer {
         }
     }
 
-    /** Autorise ou coupe la musique et les bruitages (le mode du lecteur d'origine, $0D par défaut). */
+    /** Autorise ou coupe la musique et les bruitages ; les deux sont permis au départ. */
     public void enable(boolean musicOn, boolean soundsOn) {
         synchronized (paula) {
             this.musicOn = musicOn;
