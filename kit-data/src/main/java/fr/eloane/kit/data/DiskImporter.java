@@ -19,7 +19,9 @@ import java.util.stream.Stream;
 /**
  * Copie dans le dossier de stockage les disquettes choisies par l'utilisateur. Chaque fichier
  * est d'abord lu et validé ; les archives ({@code .zip}, {@code .adz}) sont décompressées et
- * rangées en {@code .adf}. Une image déjà présente (même sha256) n'est pas recopiée.
+ * rangées en {@code .adf}. Une image IPF est rangée telle quelle en {@code .ipf}, pour garder les
+ * pistes au format maison que l'ADF décodé n'a pas. Une image déjà présente (même sha256) n'est pas
+ * recopiée.
  */
 public final class DiskImporter {
 
@@ -163,13 +165,15 @@ public final class DiskImporter {
         if (base.isEmpty()) {
             base = "disk";
         }
-        Path target = storage.resolve(base + ".adf");
+        // une image IPF garde ses pistes au format maison : rangée telle quelle
+        String ext = adf.ipf().isPresent() ? ".ipf" : ".adf";
+        Path target = storage.resolve(base + ext);
         for (int n = 2; Files.exists(target); n++) {
-            target = storage.resolve(base + " (" + n + ").adf");
+            target = storage.resolve(base + " (" + n + ")" + ext);
         }
         Path tmp = Files.createTempFile(storage, ".import-", ".tmp");
         try {
-            Files.write(tmp, adf.image());
+            Files.write(tmp, adf.ipf().isPresent() ? adf.ipf().get().bytes() : adf.image());
             Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(tmp);

@@ -95,6 +95,10 @@ class IpfImageTest {
         }
         assertArrayEquals(java.util.Arrays.copyOf(adf, 5 * 11 * 512), java.util.Arrays.copyOf(decoded, 5 * 11 * 512));
         assertNull(ipf.track(80, 0));
+        // L'ADF décodé garde l'IPF : le jeu retrouve ses pistes maison à partir de la disquette.
+        Adf read = AdfImages.read("game.ipf", new ByteArrayInputStream(ipf.bytes())).get(0);
+        assertEquals("custom", read.ipf().map(i -> i.track(2, 1) != null ? "custom" : "").orElse(""));
+        assertTrue(Adf.of("x", adf).ipf().isEmpty());
     }
 
     @Test

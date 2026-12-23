@@ -80,12 +80,15 @@ public final class Adf {
     private final byte[] image;
     private final int blocks;
     private final int root;
+    /** L'image IPF dont les pistes AmigaDOS ont donné celle-ci ; null pour un ADF ordinaire. */
+    private final IpfImage ipf;
 
-    private Adf(String name, byte[] image) {
+    private Adf(String name, byte[] image, IpfImage ipf) {
         this.name = name;
         this.image = image;
         this.blocks = image.length / BLOCK_SIZE;
         this.root = blocks >= HD_BLOCKS ? HD_BLOCKS / 2 : DD_BLOCKS / 2;
+        this.ipf = ipf;
     }
 
     /**
@@ -111,7 +114,12 @@ public final class Adf {
             throw new AdfFormatException(name + " : " + image.length + " octets, ce n'est pas une image"
                     + " de disquette (" + DD_SIZE + " ou " + HD_SIZE + " attendus)");
         }
-        return new Adf(name, image.clone());
+        return new Adf(name, image.clone(), null);
+    }
+
+    /** Pour {@link IpfImage#toAdf()} : l'ADF décodé, qui garde l'IPF d'origine. */
+    static Adf fromIpf(String name, byte[] image, IpfImage ipf) throws AdfFormatException {
+        return new Adf(name, of(name, image).image, ipf);
     }
 
     /** Lit un fichier {@code .adf}, {@code .adz} ou {@code .adf.gz}. Voir {@link AdfImages}. */
@@ -237,6 +245,15 @@ public final class Adf {
     /** Copie de l'image entière. */
     public byte[] image() {
         return image.clone();
+    }
+
+    /**
+     * L'image IPF d'où vient cette disquette, quand elle a été lue dans un {@code .ipf} : elle garde
+     * toutes les pistes, y compris celles au format maison que l'ADF décodé laisse à zéro (voir
+     * {@link IpfImage#track(int, int)}). Vide pour un ADF ordinaire.
+     */
+    public Optional<IpfImage> ipf() {
+        return Optional.ofNullable(ipf);
     }
 
     /** Vue en lecture seule de l'image, sans copie. */

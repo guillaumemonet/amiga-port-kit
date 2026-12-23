@@ -17,8 +17,8 @@ import java.util.zip.CRC32;
  *   <li>{@link #track(int, int)} rebâtit le flux MFM d'une piste (une révolution), pour les jeux à
  *       chargeur maison qui décodent leurs pistes eux-mêmes ;</li>
  *   <li>{@link #toAdf()} décode les pistes AmigaDOS (synchro {@code $4489}, 11 ou 22 secteurs) en
- *       image ADF ordinaire : c'est ainsi qu'{@link AdfImages} lit un {@code .ipf}, et qu'un import
- *       le range en {@code .adf}.</li>
+ *       image ADF ordinaire : c'est ainsi qu'{@link AdfImages} lit un {@code .ipf} ; l'ADF obtenu
+ *       garde l'IPF ({@link Adf#ipf()}), et un import range le fichier {@code .ipf} tel quel.</li>
  * </ul>
  *
  * <p>Les encodeurs CAPS (1) et SPS (2) sont pris en charge. Les zones « floues » (bits faibles des
@@ -138,6 +138,8 @@ public final class IpfImage {
     private final int minCylinder;
     private final int maxCylinder;
     private final Map<Integer, MfmTrack> tracks = new TreeMap<>();
+    /** Le fichier IPF tel quel, pour le ranger sans perte (import). */
+    private byte[] data;
 
     private IpfImage(String name, int encoder, int minCylinder, int maxCylinder) {
         this.name = name;
@@ -229,6 +231,7 @@ public final class IpfImage {
             throw new AdfFormatException(name + " : encodeur IPF " + enc + " non pris en charge");
         }
         IpfImage img = new IpfImage(name, enc, info[6], info[7]);
+        img.data = data.clone();
         for (Map.Entry<Integer, int[]> e : imges.entrySet()) {
             byte[] d = datas.get(e.getKey());
             int[] f = e.getValue();
@@ -244,6 +247,11 @@ public final class IpfImage {
     /** Nom affiché dans les messages. */
     public String name() {
         return name;
+    }
+
+    /** Copie du fichier IPF d'origine. */
+    public byte[] bytes() {
+        return data.clone();
     }
 
     /** Premier et dernier cylindres décrits par l'image. */
@@ -304,11 +312,14 @@ public final class IpfImage {
         return out;
     }
 
-    /** L'image ADF décodée (voir {@link #toAdfImage()}), nommée d'après l'IPF en {@code .adf}. */
+    /**
+     * L'image ADF décodée (voir {@link #toAdfImage()}), nommée d'après l'IPF en {@code .adf}. Elle
+     * garde cette image IPF : {@link Adf#ipf()}.
+     */
     public Adf toAdf() throws AdfFormatException {
         String n = name.toLowerCase(java.util.Locale.ROOT).endsWith(".ipf")
                 ? name.substring(0, name.length() - 4) + ".adf" : name;
-        return Adf.of(n, toAdfImage());
+        return Adf.fromIpf(n, toAdfImage(), this);
     }
 
     // --- reconstruction du flux d'une piste ---

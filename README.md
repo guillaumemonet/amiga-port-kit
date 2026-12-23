@@ -10,7 +10,8 @@ every port used to rewrite on its own, written once.
 
 - **Disk reading**: ADF images (DD and HD), AmigaDOS OFS/FFS with international and directory
   cache modes, subdirectories, links, raw sector and track access for games with a custom loader,
-  `.adz` and `.zip` archives, **IPF** images (SPS) decoded to ADF, "Sensi disk" disks (no AmigaDOS).
+  `.adz` and `.zip` archives, **IPF** images (SPS) decoded to ADF (the IPF stays available through `Adf.ipf()` and the
+  import keeps it as is, for custom-format tracks), "Sensi disk" disks (no AmigaDOS).
 - **LHA archives** (`-lh0-`, `-lh5-`, CRC checked) for games published as a hard-disk
   installation, as on Aminet (`"files"` format).
 - **CD-ROM images** (ISO 9660, Rock Ridge names): `.iso`, or the raw `.bin` track of a bin/cue
@@ -58,12 +59,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.3")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.3")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.10.3")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.3")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.3")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.3"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.4")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.4")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.10.4")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.4")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.4")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.4"))            // synthetic ADFs
 }
 ```
 
