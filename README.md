@@ -58,12 +58,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.1")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.10.1")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.10.1")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.10.1")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.10.1")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.1"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.10.2")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.10.2")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.10.2")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.10.2")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.10.2")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.10.2"))            // synthetic ADFs
 }
 ```
 

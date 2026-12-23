@@ -7,8 +7,8 @@ ou IA. Tous les décodeurs sont en Java pur, sans dépendance, dans
 pour octet contre l'ancien décodeur du portage, sur de vraies disquettes (voir « Non-régression »).
 
 ```kotlin
-implementation("fr.eloane.kit:kit-amiga:0.10.1")
-testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.10.1"))   // PackFixtures : compresseurs de test
+implementation("fr.eloane.kit:kit-amiga:0.10.2")
+testImplementation(testFixtures("fr.eloane.kit:kit-amiga:0.10.2"))   // PackFixtures : compresseurs de test
 ```
 
 ## Règles d'emploi
