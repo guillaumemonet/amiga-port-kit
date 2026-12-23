@@ -62,6 +62,18 @@ class SpsDisksTest {
         assertThrows(IllegalArgumentException.class, () -> spec("{ \"spsDisk\": \"2\" }"));
     }
 
+    /** Les numéros affichés par les lanceurs quand seules des images IPF conviennent. */
+    @Test
+    void requiredReleases() {
+        assertEquals(List.of(9998, 9999), two().data().spsReleases());
+        assertEquals("9998/9999", two().data().spsText());
+        assertEquals("0042", config("{ \"sps\": 42 }").data().spsText());
+        // Une disquette facultative ne compte pas ; une seule disquette acceptée en ADF suffit à ne rien exiger.
+        assertEquals("0042", config("{ \"sps\": 42 }, { \"volume\": \"X\", \"optional\": true }").data().spsText());
+        assertEquals("", config("{ \"sps\": 42 }, { \"volume\": \"X\" }").data().spsText());
+        assertEquals("", config("").data().spsText());
+    }
+
     @Test
     void criteria() throws IOException {
         Adf adf = disk(ADF1);

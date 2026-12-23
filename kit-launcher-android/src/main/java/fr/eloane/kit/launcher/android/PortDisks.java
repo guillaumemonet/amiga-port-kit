@@ -125,6 +125,10 @@ public final class PortDisks {
     public static DataDirs dirs(Context context) {
         File storage = new File(context.getFilesDir(), "adf");
         File external = context.getExternalFilesDir(null);
+        if (external != null) {
+            // créé par l'application elle-même, pour pouvoir relire ce que l'utilisateur y copie par USB
+            new File(external, "adf").mkdirs();
+        }
         return external == null
                 ? DataDirs.of(storage.toPath())
                 : DataDirs.of(storage.toPath(), new File(external, "adf").toPath());

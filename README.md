@@ -60,12 +60,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.13.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.13.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.13.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.13.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.13.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.13.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.0")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.14.0")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.14.0")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.14.0")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.14.0")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.0"))            // synthetic ADFs
 }
 ```
 
@@ -111,7 +111,8 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
   `sha256` and `sps` accept several values (versions, copies).
 - **IPF images** (Software Preservation Society): `sps` is the release number and `spsDisk` the disk
   number (0 for a single-disk game), both written in the file by the SPS. An ADF has neither and
-  never matches them:
+  never matches them; when every required disk has an `sps` criterion, the missing disks screen asks
+  for the SPS images and gives their numbers:
   ```json
   { "id": "disk2", "label": "Disk 2", "sps": 9999, "spsDisk": 2 }
   ```
@@ -447,6 +448,8 @@ HunkFile exe = HunkFile.read(bytes);            // hunk executable, relocated im
 
 - A single exception, `DepackException` (unchecked), for any truncated or damaged file.
 - =SB= is LHA `-lh6-`: a single `Lzh` decoder, also used by `LhaArchive`.
+- `fr.eloane.kit.amiga.iff.IffAnim` (since 0.14.0): IFF ANIM animations (first ILBM picture, raw or
+  ByteRun1, then "op 5" deltas), decoded to separate bitplanes.
 - `PackFixtures` (test fixtures) builds synthetic packed data for the ports' tests.
 
 ## Pictures without AWT (`fr.eloane.kit.display.image`, since 0.8.0)

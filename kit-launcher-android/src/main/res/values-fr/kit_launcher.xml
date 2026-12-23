@@ -6,6 +6,7 @@
     <string name="kit_ready">Prêt</string>
     <string name="kit_missing_title">Disquettes introuvables</string>
     <string name="kit_missing_intro">%1$s a besoin des disquettes originales du jeu (fichiers ADF). Elles ne sont pas fournies avec le portage.</string>
+    <string name="kit_missing_intro_sps">%1$s a besoin des disquettes originales du jeu, sous forme des images IPF de la SPS (Software Preservation Society), n° %2$s. Elles ne sont pas fournies avec le portage ; les autres copies (ADF, versions modifiées) ne sont pas acceptées.</string>
     <string name="kit_missing_list">Manquant : %1$s</string>
     <!-- autre édition acceptée (PortEditions) : nom de l'édition, ce qu'il faut importer -->
     <string name="kit_other_edition">Accepté aussi : %1$s (%2$s)</string>

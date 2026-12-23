@@ -106,6 +106,24 @@ public record PortConfig(String game, String id, Data data, boolean render3d, St
             return "files".equalsIgnoreCase(format);
         }
 
+        /**
+         * Numéros de release SPS exigés quand chaque disquette requise est identifiée par son numéro SPS
+         * (seules les images IPF d'origine conviennent), sinon une liste vide.
+         */
+        public List<Integer> spsReleases() {
+            List<DiskSpec> req = disks.stream().filter(d -> !d.optional()).collect(Collectors.toList());
+            if (req.isEmpty() || !req.stream().allMatch(d -> !d.sps().isEmpty())) {
+                return List.of();
+            }
+            return req.stream().flatMap(d -> d.sps().stream()).distinct().sorted().collect(Collectors.toList());
+        }
+
+        /** Les numéros SPS exigés, écrits sur 4 chiffres et séparés par « / », ou une chaîne vide. */
+        public String spsText() {
+            return spsReleases().stream().map(n -> String.format(Locale.ROOT, "%04d", n))
+                    .collect(Collectors.joining("/"));
+        }
+
         /** Vrai si le portage utilise des disquettes. */
         public boolean usesDisks() {
             return !"none".equalsIgnoreCase(format) && !usesFiles();

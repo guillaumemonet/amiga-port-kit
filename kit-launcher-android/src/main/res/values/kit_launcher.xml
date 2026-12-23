@@ -24,6 +24,7 @@
     <string name="kit_ready">Ready</string>
     <string name="kit_missing_title">Game disks not found</string>
     <string name="kit_missing_intro">%1$s needs the original game disks (ADF files). They are not included with this port.</string>
+    <string name="kit_missing_intro_sps">%1$s needs the original game disks, as the SPS (Software Preservation Society) IPF images, no. %2$s. They are not included with this port; other copies (ADF, modified versions) are not accepted.</string>
     <string name="kit_missing_list">Missing: %1$s</string>
     <!-- autre édition acceptée (PortEditions) : nom de l'édition, ce qu'il faut importer -->
     <string name="kit_other_edition">Also accepted: %1$s (%2$s)</string>

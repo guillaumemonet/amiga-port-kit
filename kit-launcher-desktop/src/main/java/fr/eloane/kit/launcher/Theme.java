@@ -69,6 +69,9 @@ final class Theme {
             Map.entry("missing.title", "Disquettes introuvables"),
             Map.entry("missing.intro", "%s a besoin des disquettes originales du jeu (fichiers ADF). "
                     + "Elles ne sont pas fournies avec le portage."),
+            Map.entry("missing.intro.sps", "%s a besoin des disquettes originales du jeu, sous forme des images IPF "
+                    + "de la SPS (Software Preservation Society), n° %s. Elles ne sont pas fournies avec le portage ; "
+                    + "les autres copies (ADF, versions modifiées) ne sont pas acceptées."),
             Map.entry("missing.list", "Manquant : %s"),
             Map.entry("other.edition", "Accepté aussi : %s (%s)"),
             Map.entry("edition.disks", "images de disquettes .adf, .adz, .ipf ou .zip"),
@@ -113,6 +116,9 @@ final class Theme {
             Map.entry("missing.title", "Game disks not found"),
             Map.entry("missing.intro", "%s needs the original game disks (ADF files). "
                     + "They are not included with this port."),
+            Map.entry("missing.intro.sps", "%s needs the original game disks, as the SPS (Software Preservation "
+                    + "Society) IPF images, no. %s. They are not included with this port; other copies (ADF, modified "
+                    + "versions) are not accepted."),
             Map.entry("missing.list", "Missing: %s"),
             Map.entry("other.edition", "Also accepted: %s (%s)"),
             Map.entry("edition.disks", "floppy disk images .adf, .adz, .ipf or .zip"),

@@ -255,7 +255,9 @@ public class PortLauncherActivity extends Activity {
         col.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
 
         col.addView(spaced(text(21, R.color.kit_text, Typeface.BOLD), getString(res(R.string.kit_missing_title, R.string.kit_files_missing_title)), 12));
-        col.addView(spaced(text(14, R.color.kit_text, Typeface.NORMAL), getString(res(R.string.kit_missing_intro, R.string.kit_files_missing_intro), config.game()), 8));
+        col.addView(spaced(text(14, R.color.kit_text, Typeface.NORMAL), (config.data().usesDisks() && !config.data().spsReleases().isEmpty()
+                ? getString(R.string.kit_missing_intro_sps, config.game(), config.data().spsText())
+                : getString(res(R.string.kit_missing_intro, R.string.kit_files_missing_intro), config.game())), 8));
         String missing = r.missing().isEmpty() ? getString(res(R.string.kit_missing_none, R.string.kit_files_missing_none))
                 : getString(R.string.kit_missing_list, r.missing().stream().map(PortConfig.DiskSpec::label)
                         .collect(Collectors.joining(", ")));

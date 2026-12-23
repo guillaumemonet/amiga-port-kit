@@ -63,12 +63,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.13.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.13.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.13.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.13.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.13.0")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.13.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.14.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.14.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.14.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.14.0")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.0"))            // ADF synthétiques
 }
 ```
 
@@ -114,7 +114,8 @@ puis `mavenLocal()` dans les dépôts du portage (à refaire après chaque modif
   tous correspondre ; `sha256` et `sps` acceptent plusieurs valeurs (versions, copies).
 - **Images IPF** (Software Preservation Society) : `sps` est le numéro de release et `spsDisk` le
   numéro de la disquette (0 pour un jeu à une seule disquette), inscrits dans le fichier par la SPS.
-  Un ADF n'en a pas et ne remplit jamais ces critères :
+  Un ADF n'en a pas et ne remplit jamais ces critères ; quand toutes les disquettes requises ont un
+  critère `sps`, l'écran « introuvables » demande les images de la SPS et donne leurs numéros :
   ```json
   { "id": "disk2", "label": "Disk 2", "sps": 9999, "spsDisk": 2 }
   ```
@@ -467,6 +468,8 @@ HunkFile exe = HunkFile.read(bytes);            // exécutable à hunks, image r
 
 - Une seule exception, `DepackException` (non vérifiée), pour tout fichier tronqué ou abîmé.
 - =SB= est LHA `-lh6-` : un seul décodeur `Lzh`, aussi utilisé par `LhaArchive`.
+- `fr.eloane.kit.amiga.iff.IffAnim` (depuis 0.14.0) : animations IFF ANIM (première image ILBM, brute
+  ou ByteRun1, puis différences « op 5 »), décodées en plans séparés.
 - `PackFixtures` (test fixtures) fabrique des données packées synthétiques pour les tests des
   portages.
 

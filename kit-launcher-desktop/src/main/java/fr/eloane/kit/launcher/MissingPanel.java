@@ -60,7 +60,9 @@ final class MissingPanel extends JPanel {
 
         body.add(Widgets.text(Theme.text("missing.title"), 21f, Font.BOLD, Theme.TEXT, TEXT_WIDTH));
         body.add(Box.createVerticalStrut(8));
-        body.add(Widgets.text(Theme.text("missing.intro", config.game()), 13f, Font.PLAIN, Theme.TEXT, TEXT_WIDTH));
+        body.add(Widgets.text(config.data().spsReleases().isEmpty()
+                ? Theme.text("missing.intro", config.game())
+                : Theme.text("missing.intro.sps", config.game(), config.data().spsText()), 13f, Font.PLAIN, Theme.TEXT, TEXT_WIDTH));
         body.add(Box.createVerticalStrut(6));
         String missing = result.missing().isEmpty()
                 ? Theme.text("missing.none")
