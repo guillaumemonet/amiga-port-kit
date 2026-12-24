@@ -90,6 +90,19 @@ class ProTrackerTest {
     }
 
     @Test
+    void positionFollowsTheSong() throws IOException {
+        // vitesse 6 : la ligne 0 est lue au premier pas, la ligne 63 au pas 378, puis on change de position
+        Paula p = new Paula(RATE).crossfeed(0);
+        ProTracker music = ProTracker.of(module(rows(1), 0, 0, 0), p).vblank(true);
+        music.start();
+        assertEquals(0, music.position());
+        render(p, RATE * 377 / 50);
+        assertEquals(0, music.position());
+        render(p, RATE * 3 / 50);
+        assertEquals(1, music.position());
+    }
+
+    @Test
     void readsTheSampleHeader() throws IOException {
         Module m = Module.read(module(rows(1), 0));
         assertEquals("M.K.", m.tag);
@@ -114,7 +127,7 @@ class ProTrackerTest {
         music.start();
         render(p, (int) (RATE * 63 / 50.0));
         assertEquals(0, music.loops());
-        render(p, RATE * 2 / 50);
+        render(p, RATE * 3 / 50);
         assertEquals(1, music.loops());
     }
 

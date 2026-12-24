@@ -99,6 +99,16 @@ public final class ProTracker extends Replayer {
     }
 
     /**
+     * Position en cours dans la liste des motifs ({@code mt_SongPos} de ProTracker), 0 au départ : des jeux
+     * calent leurs images sur la musique en l'attendant.
+     */
+    public int position() {
+        synchronized (paula) {
+            return songPos;
+        }
+    }
+
+    /**
      * Lecteur « VBlank » (PT 1.x appelé à chaque image, sans tempo CIA) : tout Fxx non nul est une
      * vitesse, le tempo reste à 125 (un pas tous les 1/50 s). Faux par défaut.
      */
