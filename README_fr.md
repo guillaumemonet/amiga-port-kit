@@ -63,12 +63,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.14.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.14.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.14.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.14.0")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.1")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:0.14.1")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-display-android:0.14.1")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.14.1")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.14.1")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.1"))            // ADF synthétiques
 }
 ```
 
@@ -409,7 +409,8 @@ calcul d'un pas.
   une voie où l'on veut (depuis 0.9.0).
 - `ProTracker` : lecteur PT2.3, adapté de pt2-clone (BSD-3, voir [THIRD-PARTY.md](THIRD-PARTY.md)) (tous les effets et leurs défauts, tempo CIA, E0x commande le filtre
   LED) sur une `Paula`, `Module` pour lire les fichiers MOD. `vblank(true)` : lecteur PT 1.x appelé
-  à chaque image (tout Fxx est une vitesse).
+  à chaque image (tout Fxx est une vitesse). `position()` (depuis 0.14.1) : position en cours dans la
+  liste des motifs, pour caler des images sur la musique.
 - `OctaMed` (depuis 0.9.0) : lecteur MED/OctaMED (MMD0 à MMD3, échantillons 8 bits, quatre
   premières pistes), écrit d'après le format MMD public et le comportement relevé sur le lecteur
   d'origine, sans reprise de son code : minuterie CIA PAL, ordre de l'arpège, profondeurs du vibrato et du trémolo,

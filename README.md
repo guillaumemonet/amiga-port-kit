@@ -60,12 +60,12 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.0")                 // desktop: start-up
-    implementation("fr.eloane.kit:kit-display-desktop:0.14.0")                  // desktop: game window
-    implementation("fr.eloane.kit:kit-display-android:0.14.0")                  // Android (with the launcher)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.14.0")                    // desktop: sound (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.14.0")                    // Android: sound (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.0"))            // synthetic ADFs
+    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.1")                 // desktop: start-up
+    implementation("fr.eloane.kit:kit-display-desktop:0.14.1")                  // desktop: game window
+    implementation("fr.eloane.kit:kit-display-android:0.14.1")                  // Android (with the launcher)
+    implementation("fr.eloane.kit:kit-audio-desktop:0.14.1")                    // desktop: sound (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:0.14.1")                    // Android: sound (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.1"))            // synthetic ADFs
 }
 ```
 
@@ -392,7 +392,8 @@ every second: target, queue, device latency, underruns, correction, rendering ti
   the rendering, to the sample. `channel(c).pan(-1..1)` places a channel anywhere (since 0.9.0).
 - `ProTracker`: PT2.3 replayer, adapted from pt2-clone (BSD-3, see [THIRD-PARTY.md](THIRD-PARTY.md)) (every effect and its quirks, CIA tempo, E0x drives the LED filter)
   on a `Paula`, `Module` reading the MOD files. `vblank(true)`: PT 1.x replayer called once per
-  frame (every Fxx is a speed).
+  frame (every Fxx is a speed). `position()` (since 0.14.1): current position in the pattern list, to
+  time pictures on the music.
 - `OctaMed` (since 0.9.0): MED/OctaMED replayer (MMD0 to MMD3, 8-bit samples, first four tracks),
   written from the public MMD format and the behaviour noted on the original replayer, without
   reusing its code: PAL CIA timer, arpeggio order, vibrato and tremolo depths, hold/decay, hex or decimal volumes.
