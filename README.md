@@ -395,6 +395,10 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
 - `PaletteImage`: a picture as palette machines made it, a colour number per pixel and the colours
   of each line (copper gradients, fades), turned into colours by the GPU, pixel for pixel.
 
+A port checks its own GPU rendering in its tests with `HeadlessGl` (kit-display-desktop): an
+OpenGL context of either profile without a visible window, drawing into an off-screen picture read
+back pixel by pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null without OpenGL).
+
 Checks on the machine's graphics card: `./gradlew :kit-display-desktop:render2dCheck` (the palette
 picture compared pixel by pixel with the CPU, blending of sprites, in both profiles); demo:
 `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20,320 sprites in 3 draw

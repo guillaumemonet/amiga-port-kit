@@ -411,6 +411,10 @@ Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (
   pixel et les couleurs de chaque ligne (dégradés du copper, fondus), mise en couleurs par le GPU,
   au pixel près.
 
+Un portage vérifie son propre rendu sur GPU dans ses tests avec `HeadlessGl` (kit-display-desktop) :
+un contexte OpenGL de l'un ou l'autre profil sans fenêtre visible, qui dessine dans une image hors
+écran relue pixel par pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null sans OpenGL).
+
 Vérifications sur la carte graphique de la machine : `./gradlew :kit-display-desktop:render2dCheck`
 (l'image à palette comparée pixel par pixel au calcul du CPU, mélange des sprites, dans les deux
 profils) ; démo : `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20 320 sprites
