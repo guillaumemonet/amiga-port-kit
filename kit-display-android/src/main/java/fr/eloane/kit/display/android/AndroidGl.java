@@ -1,15 +1,27 @@
 package fr.eloane.kit.display.android;
 
 import android.opengl.GLES20;
-import fr.eloane.kit.display.Gl;
+import android.opengl.GLES30;
+import fr.eloane.kit.display.Gl3;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
 
-/** {@link Gl} sur OpenGL ES 2.0 (Android). */
-final class AndroidGl implements Gl {
+/** {@link fr.eloane.kit.display.Gl} sur OpenGL ES 2.0 (Android), et {@link Gl3} quand le contexte est en ES 3.0. */
+final class AndroidGl implements Gl3 {
 
     private final int[] one = new int[1];
+    private final boolean es3;
+
+    /** @param es3 le contexte est en OpenGL ES 3.0 */
+    AndroidGl(boolean es3) {
+        this.es3 = es3;
+    }
+
+    @Override
+    public Gl3 gl3() {
+        return es3 ? this : null;
+    }
 
     @Override
     public boolean es() {
@@ -382,5 +394,49 @@ final class AndroidGl implements Gl {
     @Override
     public void glFramebufferRenderbuffer(int target, int attachment, int renderbufferTarget, int renderbuffer) {
         GLES20.glFramebufferRenderbuffer(target, attachment, renderbufferTarget, renderbuffer);
+    }
+
+    // ------------------------------------------------------------------ OpenGL ES 3.0
+
+    @Override
+    public int glGenVertexArray() {
+        GLES30.glGenVertexArrays(1, one, 0);
+        return one[0];
+    }
+
+    @Override
+    public void glDeleteVertexArray(int array) {
+        one[0] = array;
+        GLES30.glDeleteVertexArrays(1, one, 0);
+    }
+
+    @Override
+    public void glBindVertexArray(int array) {
+        GLES30.glBindVertexArray(array);
+    }
+
+    @Override
+    public void glVertexAttribDivisor(int index, int divisor) {
+        GLES30.glVertexAttribDivisor(index, divisor);
+    }
+
+    @Override
+    public void glDrawArraysInstanced(int mode, int first, int count, int instances) {
+        GLES30.glDrawArraysInstanced(mode, first, count, instances);
+    }
+
+    @Override
+    public void glDrawElementsInstanced(int mode, int count, int type, long offset, int instances) {
+        GLES30.glDrawElementsInstanced(mode, count, type, (int) offset, instances);
+    }
+
+    @Override
+    public void glBufferData(int target, long size, int usage) {
+        GLES20.glBufferData(target, (int) size, null, usage);
+    }
+
+    @Override
+    public void glBufferSubData(int target, long offset, ByteBuffer data) {
+        GLES20.glBufferSubData(target, (int) offset, data.remaining(), data);
     }
 }

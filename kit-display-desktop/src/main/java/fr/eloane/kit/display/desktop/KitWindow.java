@@ -9,6 +9,7 @@ import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
 import fr.eloane.kit.display.GlGame;
+import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.display.Mouse;
 import fr.eloane.kit.display.PadMixer;
 import fr.eloane.kit.display.RenderTarget;
@@ -85,6 +86,8 @@ public final class KitWindow {
     private long window;
     private GpuInfo gpu;
     private GLCapabilities caps;
+    /** Le contexte est en OpenGL 3.3 Core ({@link GlProfile#GL3} demandé et obtenu). */
+    private boolean core;
     private GlPresenter presenter;
     private final int[] windowed = new int[4];
     private boolean fullscreen;
@@ -104,19 +107,39 @@ public final class KitWindow {
      * @throws IllegalStateException sans OpenGL 2.0 (le portage peut alors se replier sur Java2D)
      */
     public static KitWindow open(String title, String id, Geometry geometry) {
+        return open(title, id, geometry, GlProfile.GL2);
+    }
+
+    /**
+     * Ouvre la fenêtre avec les réglages du portage {@code id}, avec le profil d'OpenGL demandé ;
+     * {@link GlProfile#GL2} si la machine n'a pas OpenGL 3.3.
+     *
+     * @throws IllegalStateException sans OpenGL 2.0 (le portage peut alors se replier sur Java2D)
+     */
+    public static KitWindow open(String title, String id, Geometry geometry, GlProfile profile) {
         KitWindow w = new KitWindow(id, geometry, DisplaySettings.load(DisplaySettings.desktopFile(id)));
-        w.create(title);
+        w.create(title, profile);
         return w;
     }
 
     /** Comme {@link #open}, mais renvoie null (avec la raison sur la sortie d'erreur) sans OpenGL. */
     public static KitWindow tryOpen(String title, String id, Geometry geometry) {
+        return tryOpen(title, id, geometry, GlProfile.GL2);
+    }
+
+    /** Comme {@link #open(String, String, Geometry, GlProfile)}, mais renvoie null sans OpenGL. */
+    public static KitWindow tryOpen(String title, String id, Geometry geometry, GlProfile profile) {
         try {
-            return open(title, id, geometry);
+            return open(title, id, geometry, profile);
         } catch (Throwable e) {
             System.err.println("No OpenGL window (" + e + ")");
             return null;
         }
+    }
+
+    /** Le profil d'OpenGL obtenu. */
+    public GlProfile profile() {
+        return core ? GlProfile.GL3 : GlProfile.GL2;
     }
 
     // ------------------------------------------------------------------ réglages du jeu
@@ -235,7 +258,7 @@ public final class KitWindow {
 
     // ------------------------------------------------------------------ ouverture
 
-    private void create(String title) {
+    private void create(String title, GlProfile profile) {
         GLFWErrorCallback.createPrint(System.err).set();
         if (!glfwInit()) {
             throw new IllegalStateException("glfwInit");
@@ -243,11 +266,26 @@ public final class KitWindow {
         glfwDefaultWindowHints();
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
         GLFWVidMode desk = glfwGetVideoMode(glfwGetPrimaryMonitor());
         int[] size = windowSize(desk);
-        window = glfwCreateWindow(size[0], size[1], title, 0, 0);
+        if (profile == GlProfile.GL3) {
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+            glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+            glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+            window = glfwCreateWindow(size[0], size[1], title, 0, 0);
+            core = window != 0;
+            if (!core) {
+                System.err.println("No OpenGL 3.3 Core: OpenGL 2.1");
+            }
+            glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_ANY_PROFILE);
+            glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_FALSE);
+        }
+        if (window == 0) {
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
+            window = glfwCreateWindow(size[0], size[1], title, 0, 0);
+        }
         if (window == 0) {
             glfwTerminate();
             throw new IllegalStateException("glfwCreateWindow (OpenGL 2.1)");
@@ -270,7 +308,7 @@ public final class KitWindow {
             settings.save();
         }
         glfwSwapInterval(1);
-        presenter = new GlPresenter();
+        presenter = new GlPresenter(core);
 
         glfwSetKeyCallback(window, (win, key, scancode, action, mods) -> onKey(key, scancode, action, mods));
         glfwSetCharCallback(window, (win, codepoint) -> listener.character(codepoint));
@@ -327,7 +365,7 @@ public final class KitWindow {
         LwjglGl gl = null;
         RenderTarget target = new RenderTarget();
         if (game3d != null) {
-            gl = new LwjglGl(caps);
+            gl = new LwjglGl(caps, core);
             if (!gl.framebuffers()) {
                 throw new IllegalStateException("The graphics card's driver cannot draw off screen (framebuffer objects)");
             }

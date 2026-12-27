@@ -9,6 +9,7 @@ import android.widget.FrameLayout;
 import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.display.OptionList;
 import fr.eloane.kit.display.PadMixer;
 import fr.eloane.kit.display.TouchKey;
@@ -42,9 +43,14 @@ public final class GameScreen {
     private OptionsView options;
 
     public GameScreen(Activity activity, Game game, Geometry geometry, List<TouchKey> keys) {
+        this(activity, game, geometry, keys, GlProfile.GL2);
+    }
+
+    /** Comme l'autre constructeur, avec le profil d'OpenGL demandé ({@link GlProfile#GL3} : ES 3.0 si l'appareil l'a). */
+    public GameScreen(Activity activity, Game game, Geometry geometry, List<TouchKey> keys, GlProfile profile) {
         settings = PortDisks.settings(activity);
         String id = PortDisks.config(activity).id();
-        view = new KitGameView(activity, id, geometry, settings, pad, game);
+        view = new KitGameView(activity, id, geometry, settings, pad, game, profile);
         touch = new VirtualPad(activity, pad, geometry, settings, keys);
         input = new PadInput(pad, settings);
         input.onPhysical(touch::physicalInput);

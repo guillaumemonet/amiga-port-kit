@@ -4,20 +4,35 @@ import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13.glActiveTexture;
+import static org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER;
+import static org.lwjgl.opengl.GL15.GL_STATIC_DRAW;
+import static org.lwjgl.opengl.GL15.glBindBuffer;
+import static org.lwjgl.opengl.GL15.glBufferData;
+import static org.lwjgl.opengl.GL15.glGenBuffers;
 import static org.lwjgl.opengl.GL20.*;
+import static org.lwjgl.opengl.GL30.glBindVertexArray;
+import static org.lwjgl.opengl.GL30.glGenVertexArrays;
 
 import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.Frame;
 import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.display.Shaders;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
-/** Dessine les images du jeu avec le shader choisi (OpenGL 2.1). À utiliser sur le fil du contexte. */
+/**
+ * Dessine les images du jeu avec le shader choisi, en OpenGL 2.1 comme en 3.3 Core : les sommets
+ * sont dans un buffer, et en Core dans un VAO à lui. À utiliser sur le fil du contexte.
+ */
 final class GlPresenter {
 
-    private final FloatBuffer quad = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final GlProfile profile;
+    /** Le rectangle de l'image : x, y, u, v pour chacun des 4 coins. */
+    private final int quad;
+    /** En Core seulement : sans VAO lié, rien ne se dessine. */
+    private final int vertexArray;
     private ByteBuffer upload = ByteBuffer.allocateDirect(4).order(ByteOrder.LITTLE_ENDIAN);
     private DisplaySettings.Shader current;
     private int program;
@@ -32,8 +47,16 @@ final class GlPresenter {
     private int uCurve;
     private int uRendered;
 
-    GlPresenter() {
-        quad.put(new float[] {-1, 1, 0, 0, 1, 1, 1, 0, -1, -1, 0, 1, 1, -1, 1, 1}).flip();
+    /** @param core le contexte est en OpenGL 3.3 Core */
+    GlPresenter(boolean core) {
+        profile = core ? GlProfile.GL3 : GlProfile.GL2;
+        FloatBuffer corners = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        corners.put(new float[] {-1, 1, 0, 0, 1, 1, 1, 0, -1, -1, 0, 1, 1, -1, 1, 1}).flip();
+        vertexArray = core ? glGenVertexArrays() : 0;
+        quad = glGenBuffers();
+        glBindBuffer(GL_ARRAY_BUFFER, quad);
+        glBufferData(GL_ARRAY_BUFFER, corners, GL_STATIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
         texture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, texture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -93,10 +116,18 @@ final class GlPresenter {
         glUniform1f(uStrength, Shaders.strength(s.scanlines()));
         glUniform1f(uCurve, s.curvature() ? 1 : 0);
         glUniform1f(uRendered, rendered ? 1 : 0);
+        if (vertexArray != 0) {
+            glBindVertexArray(vertexArray);
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, quad);
         glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 4, GL_FLOAT, false, 16, quad);
+        glVertexAttribPointer(0, 4, GL_FLOAT, false, 16, 0);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         glDisableVertexAttribArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        if (vertexArray != 0) {
+            glBindVertexArray(0);
+        }
         glUseProgram(0);
     }
 
@@ -151,9 +182,9 @@ final class GlPresenter {
         glUseProgram(0);
     }
 
-    private static int link(String fragment) {
-        int vs = compile(GL_VERTEX_SHADER, Shaders.DESKTOP + Shaders.VERTEX);
-        int fs = compile(GL_FRAGMENT_SHADER, Shaders.DESKTOP + fragment);
+    private int link(String fragment) {
+        int vs = compile(GL_VERTEX_SHADER, Shaders.vertexHeader(false, profile) + Shaders.VERTEX);
+        int fs = compile(GL_FRAGMENT_SHADER, Shaders.fragmentHeader(false, profile) + fragment);
         int p = glCreateProgram();
         glAttachShader(p, vs);
         glAttachShader(p, fs);

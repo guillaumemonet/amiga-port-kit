@@ -351,6 +351,16 @@ Options screen of 3D games (`"render3d": true` in `config_adf.json`), on F10 dur
 the game can offer it in its own menus with `settings.render3d(…)`. Demo:
 `./gradlew :kit-display-desktop:demo3d`.
 
+**OpenGL 3 profile** (optional): a port that wants OpenGL 3.3 Core (desktop) or OpenGL ES 3.0
+(Android) asks for it when it opens the display, with `KitWindow.open(…, GlProfile.GL3)` or
+`new GameScreen(…, GlProfile.GL3)`; the machines without it get the usual profile (`GlProfile.GL2`).
+`gl.gl3()` then gives `Gl3` (vertex arrays, instancing, one- and two-channel textures), or null.
+Shaders written in GLSL 1.20 run unchanged in both profiles: `gl.program` puts the right header
+(`Shaders.vertexHeader` / `fragmentHeader`). In Core, every draw needs a vertex array bound, and
+there is no more client-side vertex array nor `GL_LUMINANCE` texture. Checks:
+`./gradlew :kit-display-desktop:demo3d -Pgl3` and `./gradlew :kit-display-desktop:shaderCheck`
+(every rendering compiled in both profiles on the machine's graphics card).
+
 Android (`kit-display-android`):
 
 ```java

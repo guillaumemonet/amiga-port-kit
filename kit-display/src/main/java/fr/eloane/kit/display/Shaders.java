@@ -29,6 +29,36 @@ public final class Shaders {
     public static final String ES = "#version 100\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n"
             + "#else\nprecision mediump float;\n#endif\n";
 
+    /** En-tête GLSL 3.30 (OpenGL 3.3 Core). */
+    public static final String DESKTOP3 = "#version 330 core\n";
+
+    /** En-tête GLSL ES 3.00, précision haute (garantie dans les vertex shaders, quasi partout ailleurs en ES 3.0). */
+    public static final String ES3 = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
+
+    /**
+     * En-tête d'un vertex shader écrit en GLSL 1.20 / ES 1.00, pour le profil donné : en GLSL 3,
+     * {@code attribute} et {@code varying} deviennent {@code in} et {@code out}.
+     */
+    public static String vertexHeader(boolean es, GlProfile profile) {
+        if (profile == GlProfile.GL2) {
+            return es ? ES : DESKTOP;
+        }
+        return (es ? ES3 : DESKTOP3) + "#define attribute in\n#define varying out\n";
+    }
+
+    /**
+     * En-tête d'un fragment shader écrit en GLSL 1.20 / ES 1.00, pour le profil donné : en GLSL 3,
+     * {@code varying} devient {@code in}, {@code texture2D} devient {@code texture} et
+     * {@code gl_FragColor} une sortie déclarée.
+     */
+    public static String fragmentHeader(boolean es, GlProfile profile) {
+        if (profile == GlProfile.GL2) {
+            return es ? ES : DESKTOP;
+        }
+        return (es ? ES3 : DESKTOP3)
+                + "#define varying in\n#define texture2D texture\nout vec4 kitFragColor;\n#define gl_FragColor kitFragColor\n";
+    }
+
     public static final String VERTEX = """
             attribute vec4 aPos;
             varying vec2 vUv;

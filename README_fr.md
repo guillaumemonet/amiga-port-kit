@@ -365,6 +365,17 @@ gros pixels ; `LORES`, la surface du jeu ;
 (`"render3d": true` dans `config_adf.json`), sur F10 pendant le jeu, et le jeu peut la proposer dans
 ses propres menus avec `settings.render3d(…)`. Démo : `./gradlew :kit-display-desktop:demo3d`.
 
+**Profil OpenGL 3** (optionnel) : un portage qui veut OpenGL 3.3 Core (desktop) ou OpenGL ES 3.0
+(Android) le demande à l'ouverture de l'affichage, avec `KitWindow.open(…, GlProfile.GL3)` ou
+`new GameScreen(…, GlProfile.GL3)` ; les machines qui ne l'ont pas reçoivent le profil habituel
+(`GlProfile.GL2`). `gl.gl3()` donne alors `Gl3` (VAO, instanciation, textures à un ou deux canaux),
+ou null. Les shaders écrits en GLSL 1.20 tournent sans changement dans les deux profils :
+`gl.program` met le bon en-tête (`Shaders.vertexHeader` / `fragmentHeader`). En Core, tout dessin
+demande un VAO lié, et il n'y a plus de tableaux de sommets hors buffer ni de textures
+`GL_LUMINANCE`. Vérifications : `./gradlew :kit-display-desktop:demo3d -Pgl3` et
+`./gradlew :kit-display-desktop:shaderCheck` (chaque rendu compilé dans les deux profils sur la
+carte graphique de la machine).
+
 Android (`kit-display-android`) :
 
 ```java

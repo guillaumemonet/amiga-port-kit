@@ -1,6 +1,6 @@
 package fr.eloane.kit.display.desktop;
 
-import fr.eloane.kit.display.Gl;
+import fr.eloane.kit.display.Gl3;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
@@ -11,21 +11,32 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL33;
 import org.lwjgl.opengl.GLCapabilities;
 
 /**
- * {@link Gl} sur OpenGL 2.1 (LWJGL). Les framebuffers viennent d'OpenGL 3.0, de
- * l'extension ARB ou, sur les plus vieux pilotes, de l'extension EXT.
+ * {@link fr.eloane.kit.display.Gl} sur OpenGL 2.1 (LWJGL), et {@link Gl3} quand le contexte est en
+ * OpenGL 3.3 Core. Les framebuffers viennent d'OpenGL 3.0, de l'extension ARB ou, sur les plus
+ * vieux pilotes, de l'extension EXT.
  */
-final class LwjglGl implements Gl {
+final class LwjglGl implements Gl3 {
 
     private enum Fbo { CORE, ARB, EXT, NONE }
 
     private final Fbo fbo;
+    private final boolean core;
 
-    LwjglGl(GLCapabilities caps) {
+    /** @param core le contexte est en OpenGL 3.3 Core */
+    LwjglGl(GLCapabilities caps, boolean core) {
         fbo = caps.OpenGL30 ? Fbo.CORE : caps.GL_ARB_framebuffer_object ? Fbo.ARB
                 : caps.GL_EXT_framebuffer_object ? Fbo.EXT : Fbo.NONE;
+        this.core = core;
+    }
+
+    @Override
+    public Gl3 gl3() {
+        return core ? this : null;
     }
 
     /** Le pilote sait dessiner dans une image hors écran (nécessaire aux jeux en 3D). */
@@ -451,5 +462,47 @@ final class LwjglGl implements Gl {
                     renderbuffer);
             default -> { }
         }
+    }
+
+    // ------------------------------------------------------------------ OpenGL 3.3 Core
+
+    @Override
+    public int glGenVertexArray() {
+        return GL30.glGenVertexArrays();
+    }
+
+    @Override
+    public void glDeleteVertexArray(int array) {
+        GL30.glDeleteVertexArrays(array);
+    }
+
+    @Override
+    public void glBindVertexArray(int array) {
+        GL30.glBindVertexArray(array);
+    }
+
+    @Override
+    public void glVertexAttribDivisor(int index, int divisor) {
+        GL33.glVertexAttribDivisor(index, divisor);
+    }
+
+    @Override
+    public void glDrawArraysInstanced(int mode, int first, int count, int instances) {
+        GL31.glDrawArraysInstanced(mode, first, count, instances);
+    }
+
+    @Override
+    public void glDrawElementsInstanced(int mode, int count, int type, long offset, int instances) {
+        GL31.glDrawElementsInstanced(mode, count, type, offset, instances);
+    }
+
+    @Override
+    public void glBufferData(int target, long size, int usage) {
+        GL15.glBufferData(target, size, usage);
+    }
+
+    @Override
+    public void glBufferSubData(int target, long offset, ByteBuffer data) {
+        GL15.glBufferSubData(target, offset, data);
     }
 }

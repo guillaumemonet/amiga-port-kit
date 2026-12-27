@@ -4,7 +4,9 @@ import fr.eloane.kit.display.DisplaySettings;
 import fr.eloane.kit.display.Frame;
 import fr.eloane.kit.display.Geometry;
 import fr.eloane.kit.display.Gl;
+import fr.eloane.kit.display.Gl3;
 import fr.eloane.kit.display.GlGame;
+import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.display.Pad;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -12,7 +14,8 @@ import java.nio.FloatBuffer;
 
 /**
  * Démo du mode 3D : un cube texturé qui tourne (flèches : le tourner, tir : changer de
- * résolution). {@code ./gradlew :kit-display-desktop:demo3d}
+ * résolution). {@code ./gradlew :kit-display-desktop:demo3d}, ou {@code demo3d -Pgl3} pour
+ * OpenGL 3.3 Core (mêmes shaders, VAO en plus).
  */
 public final class CubeDemo implements GlGame {
 
@@ -37,6 +40,8 @@ public final class CubeDemo implements GlGame {
 
     private final DisplaySettings settings;
     private int program;
+    /** En OpenGL 3.3 Core seulement. */
+    private int vertexArray;
     private int uMvp;
     private int buffer;
     private int texture;
@@ -48,12 +53,16 @@ public final class CubeDemo implements GlGame {
     }
 
     public static void main(String[] args) {
-        KitWindow w = KitWindow.open("Kit 3D demo", "kit-demo-3d", Geometry.of(320, 256));
+        GlProfile profile = java.util.List.of(args).contains("gl3") ? GlProfile.GL3 : GlProfile.GL2;
+        KitWindow w = KitWindow.open("Kit 3D demo", "kit-demo-3d", Geometry.of(320, 256), profile);
+        System.out.println("OpenGL profile: " + w.profile());
         w.run(new CubeDemo(w.settings()));
     }
 
     @Override
     public void glInit(Gl gl) {
+        Gl3 gl3 = gl.gl3();
+        vertexArray = gl3 != null ? gl3.glGenVertexArray() : 0;
         program = gl.program(VERTEX, FRAGMENT, "aPos", "aUv");
         uMvp = gl.glGetUniformLocation(program, "uMvp");
         gl.glUseProgram(program);
@@ -121,12 +130,18 @@ public final class CubeDemo implements GlGame {
         gl.glUniformMatrix4fv(uMvp, mvp((float) width / height));
         gl.glActiveTexture(Gl.GL_TEXTURE0);
         gl.glBindTexture(Gl.GL_TEXTURE_2D, texture);
+        if (vertexArray != 0) {
+            gl.gl3().glBindVertexArray(vertexArray);
+        }
         gl.glBindBuffer(Gl.GL_ARRAY_BUFFER, buffer);
         gl.glEnableVertexAttribArray(0);
         gl.glEnableVertexAttribArray(1);
         gl.glVertexAttribPointer(0, 3, Gl.GL_FLOAT, false, 20, 0);
         gl.glVertexAttribPointer(1, 2, Gl.GL_FLOAT, false, 20, 12);
         gl.glDrawArrays(Gl.GL_TRIANGLES, 0, 36);
+        if (vertexArray != 0) {
+            gl.gl3().glBindVertexArray(0);
+        }
     }
 
     @Override

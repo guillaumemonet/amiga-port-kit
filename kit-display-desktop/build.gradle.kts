@@ -28,9 +28,20 @@ tasks.register<JavaExec>("demo3d") {
     description = "Ouvre la fenêtre du kit sur un cube en 3D (GlGame)."
     classpath = project.extensions.getByType<SourceSetContainer>()["test"].runtimeClasspath
     mainClass.set("fr.eloane.kit.display.desktop.CubeDemo")
+    if (project.hasProperty("gl3")) {
+        args("gl3")
+    }
     for (k in listOf("kit.screenshot", "kit.screenshot.after", "kit.sync")) {
         System.getProperty(k)?.let { systemProperty(k, it) }
     }
+}
+
+// Compile chaque rendu dans les deux profils d'OpenGL, sur la carte de la machine : ./gradlew :kit-display-desktop:shaderCheck
+tasks.register<JavaExec>("shaderCheck") {
+    group = "verification"
+    description = "Compile les shaders de rendu en OpenGL 2.1 et 3.3 Core."
+    classpath = project.extensions.getByType<SourceSetContainer>()["test"].runtimeClasspath
+    mainClass.set("fr.eloane.kit.display.desktop.ShaderCheck")
 }
 
 // Démo : ./gradlew :kit-display-desktop:demo — mire animée, pour essayer rendus, plein écran et manettes

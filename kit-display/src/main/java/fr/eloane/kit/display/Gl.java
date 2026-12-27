@@ -97,9 +97,33 @@ public interface Gl {
     /** OpenGL ES (Android) plutôt qu'OpenGL (desktop). */
     boolean es();
 
-    /** L'en-tête des shaders : {@link Shaders#ES} ou {@link Shaders#DESKTOP}. */
+    /**
+     * L'en-tête des shaders GLSL 1.20 / GLSL ES 1.00 : {@link Shaders#ES} ou {@link Shaders#DESKTOP}.
+     * Pour un shader qui doit aussi tourner en {@link GlProfile#GL3}, voir {@link #vertexHeader()}
+     * et {@link #fragmentHeader()}.
+     */
     default String header() {
         return es() ? Shaders.ES : Shaders.DESKTOP;
+    }
+
+    /** Le profil du contexte : {@link GlProfile#GL3} si {@link #gl3()} n'est pas null. */
+    default GlProfile profile() {
+        return gl3() != null ? GlProfile.GL3 : GlProfile.GL2;
+    }
+
+    /** Les fonctions d'OpenGL 3.3 Core / ES 3.0 ; null si l'affichage n'a que {@link GlProfile#GL2}. */
+    default Gl3 gl3() {
+        return null;
+    }
+
+    /** L'en-tête d'un vertex shader écrit en GLSL 1.20, pour le profil du contexte ({@link Shaders#vertexHeader}). */
+    default String vertexHeader() {
+        return Shaders.vertexHeader(es(), profile());
+    }
+
+    /** L'en-tête d'un fragment shader écrit en GLSL 1.20, pour le profil du contexte ({@link Shaders#fragmentHeader}). */
+    default String fragmentHeader() {
+        return Shaders.fragmentHeader(es(), profile());
     }
 
     // ------------------------------------------------------------------ état
@@ -271,14 +295,15 @@ public interface Gl {
     // ------------------------------------------------------------------ aides
 
     /**
-     * Compile et lie un programme ; les sources n'ont pas d'en-tête ({@link #header()} est ajouté).
+     * Compile et lie un programme ; les sources n'ont pas d'en-tête ({@link #vertexHeader()} et
+     * {@link #fragmentHeader()} sont ajoutés, soit {@link #header()} en {@link GlProfile#GL2}).
      *
      * @param attributes noms des attributs, liés aux indices 0, 1, 2…
      * @throws IllegalStateException avec le journal du pilote
      */
     default int program(String vertex, String fragment, String... attributes) {
-        int vs = compile(GL_VERTEX_SHADER, header() + vertex);
-        int fs = compile(GL_FRAGMENT_SHADER, header() + fragment);
+        int vs = compile(GL_VERTEX_SHADER, vertexHeader() + vertex);
+        int fs = compile(GL_FRAGMENT_SHADER, fragmentHeader() + fragment);
         int p = glCreateProgram();
         glAttachShader(p, vs);
         glAttachShader(p, fs);

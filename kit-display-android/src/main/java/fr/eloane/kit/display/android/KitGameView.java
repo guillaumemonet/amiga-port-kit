@@ -1,6 +1,7 @@
 package fr.eloane.kit.display.android;
 
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.hardware.display.DisplayManager;
 import android.opengl.GLSurfaceView;
@@ -17,6 +18,7 @@ import fr.eloane.kit.display.FramePacer;
 import fr.eloane.kit.display.Game;
 import fr.eloane.kit.display.Geometry;
 import fr.eloane.kit.display.GlGame;
+import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.display.PadMixer;
 import fr.eloane.kit.display.RenderTarget;
 import javax.microedition.khronos.egl.EGLConfig;
@@ -44,7 +46,7 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
     private boolean pausedSent;
     private EsPresenter presenter;
     private final GlGame game3d;
-    private final AndroidGl es = new AndroidGl();
+    private final AndroidGl es;
     private final RenderTarget target = new RenderTarget();
     private int width = 1;
     private double pace;
@@ -70,7 +72,20 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
      * @param settings réglages de l'écran « Options »
      */
     public KitGameView(Context context, String id, Geometry geometry, DisplaySettings settings, PadMixer pad, Game game) {
+        this(context, id, geometry, settings, pad, game, GlProfile.GL2);
+    }
+
+    /**
+     * @param id       identifiant du portage ({@code config_adf.json}), pour {@code -D<id>.sync}
+     * @param settings réglages de l'écran « Options »
+     * @param profile  le profil d'OpenGL demandé : {@link GlProfile#GL3} donne OpenGL ES 3.0 si
+     *                 l'appareil l'a, sinon ES 2.0
+     */
+    public KitGameView(Context context, String id, Geometry geometry, DisplaySettings settings, PadMixer pad, Game game,
+            GlProfile profile) {
         super(context);
+        boolean es3 = profile == GlProfile.GL3 && hasEs3(context);
+        this.es = new AndroidGl(es3);
         this.geometry = geometry;
         this.settings = settings;
         this.pad = pad;
@@ -81,11 +96,22 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
         }
         this.strict = settings.strictSync(id);
         this.pacer = new FramePacer(50, strict);
-        setEGLContextClientVersion(2);
+        setEGLContextClientVersion(es3 ? 3 : 2);
         setPreserveEGLContextOnPause(true);
         setRenderer(this);
         setFocusable(true);
         setFocusableInTouchMode(true);
+    }
+
+    /** L'appareil annonce OpenGL ES 3.0 ou plus. */
+    private static boolean hasEs3(Context context) {
+        ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        return am != null && am.getDeviceConfigurationInfo().reqGlEsVersion >= 0x30000;
+    }
+
+    /** Le profil d'OpenGL obtenu. */
+    public GlProfile profile() {
+        return es.profile();
     }
 
     /** Clavier du téléphone (saisie d'un nom) : les lettres arrivent comme des touches à l'activité. */
