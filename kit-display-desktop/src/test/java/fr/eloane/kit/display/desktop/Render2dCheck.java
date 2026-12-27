@@ -5,6 +5,7 @@ import static org.lwjgl.glfw.GLFW.*;
 import fr.eloane.kit.display.Gl;
 import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.render2d.Camera2D;
+import fr.eloane.kit.render2d.Lighting2D;
 import fr.eloane.kit.render2d.PaletteImage;
 import fr.eloane.kit.render2d.Region;
 import fr.eloane.kit.render2d.SpriteBatch;
@@ -35,6 +36,7 @@ public final class Render2dCheck {
                 }
                 failures += palette(headless, profile);
                 failures += sprites(headless, profile);
+                failures += lighting(headless, profile);
             }
         }
         glfwTerminate();
@@ -101,6 +103,139 @@ public final class Render2dCheck {
         halfBlue.dispose(gl);
         mask.dispose(gl);
         return failures;
+    }
+
+    /** Les quatre niveaux d'éclairage sur une image à palette au hasard. */
+    private static int lighting(HeadlessGl headless, GlProfile profile) {
+        Gl gl = headless.gl();
+        Random random = new Random(2);
+        byte[] indices = new byte[W * H];
+        for (int i = 0; i < indices.length; i++) {
+            indices[i] = (byte) random.nextInt(16);
+        }
+        int[] colors = new int[16 * H];
+        for (int i = 0; i < colors.length; i++) {
+            colors[i] = random.nextInt(0x1000000);
+        }
+        int[] scene = new int[W * H];
+        PaletteImage.toRgb(indices, colors, 16, W, H, scene);
+        PaletteImage image = new PaletteImage(W, H, 16);
+        image.set(indices, colors);
+        Lighting2D lighting = new Lighting2D(W, H);
+        int failures = 0;
+
+        lighting.quality(Lighting2D.Quality.OFF).ambient(0.3f, 0.3f, 0.3f);
+        lighting.light(100, 100, 50, 0xFFFFFF);
+        int[] off = lit(headless, image, lighting);
+        failures += report(profile + " lighting off: " + same(off, scene, 0) + " / " + W * H + " pixels identical",
+                same(off, scene, 0) == W * H);
+
+        lighting.quality(Lighting2D.Quality.BASIC).ambient(1, 1, 1).clearLights();
+        int[] neutral = lit(headless, image, lighting);
+        failures += report(profile + " basic, full ambient, no light: " + same(neutral, scene, 0) + " identical",
+                same(neutral, scene, 0) == W * H);
+
+        lighting.ambient(0.5f, 0.5f, 0.5f).litRows(200);
+        int[] half = lit(headless, image, lighting);
+        int[] halfScene = new int[W * H];
+        for (int i = 0; i < W * H; i++) {
+            halfScene[i] = i / W < 200 ? scale(scene[i], 0.5f) : scene[i];
+        }
+        failures += report(profile + " basic, half ambient, panel kept: " + same(half, halfScene, 1) + " within 1",
+                same(half, halfScene, 1) == W * H);
+
+        lighting.light(160, 100, 40, 0xFFFFFF);
+        int[] spot = lit(headless, image, lighting);
+        failures += report(profile + " basic, a light: brighter in its middle, unchanged far away",
+                luma(spot[100 * W + 160]) > luma(half[100 * W + 160]) + 20 || luma(scene[100 * W + 160]) < 30
+                        ? spot[20 * W + 20] == half[20 * W + 20] : false);
+
+        int[] flat = new int[W * H];
+        java.util.Arrays.fill(indices, (byte) 3);
+        for (int y = 0; y < H; y++) {
+            colors[y * 16 + 3] = 0x8090A0;
+        }
+        image.set(indices, colors);
+        PaletteImage.toRgb(indices, colors, 16, W, H, flat);
+        int[] basicFlat = lit(headless, image, lighting);
+        lighting.quality(Lighting2D.Quality.ADVANCED);
+        int[] advancedFlat = lit(headless, image, lighting);
+        failures += report(profile + " advanced on a flat picture: like basic (" + same(advancedFlat, basicFlat, 2)
+                + " within 2)", same(advancedFlat, basicFlat, 2) == W * H);
+
+        java.util.Arrays.fill(indices, (byte) 0);
+        int[] black = new int[16 * H];
+        for (int y = 0; y < H; y++) {
+            black[y * 16 + 1] = 0xFFFFFF;
+        }
+        for (int y = 98; y < 102; y++) {
+            for (int x = 158; x < 162; x++) {
+                indices[y * W + x] = 1;
+            }
+        }
+        image.set(indices, black);
+        lighting.quality(Lighting2D.Quality.BASIC).ambient(1, 1, 1).clearLights();
+        int[] dot = lit(headless, image, lighting);
+        lighting.quality(Lighting2D.Quality.COMPLETE);
+        int[] halo = lit(headless, image, lighting);
+        failures += report(String.format("%s complete: halo around a white dot (%06x beside it, %06x without)",
+                profile, halo[100 * W + 165], dot[100 * W + 165]),
+                dot[100 * W + 165] == 0 && luma(halo[100 * W + 165]) > 0 && halo[20 * W + 20] == 0);
+
+        java.util.Arrays.fill(indices, (byte) 0);
+        for (int i = 200 * W; i < W * H; i++) {
+            indices[i] = 1;
+        }
+        image.set(indices, black);
+        lighting.litRows(200);
+        int[] panel = lit(headless, image, lighting);
+        failures += report(String.format("%s complete: no halo from the rows left unlit (%06x above them)", profile,
+                panel[198 * W + 160]), panel[198 * W + 160] == 0 && panel[205 * W + 160] == 0xFFFFFF);
+
+        headless.bind();
+        int frames = 300;
+        long start = System.nanoTime();
+        for (int i = 0; i < frames; i++) {
+            lit(headless, image, lighting);
+        }
+        double ms = (System.nanoTime() - start) / 1e6 / frames;
+        System.out.printf("      %s complete lighting: %.3f ms a picture, readback included%n", profile, ms);
+        lighting.dispose(gl);
+        image.dispose(gl);
+        return failures;
+    }
+
+    private static int[] lit(HeadlessGl headless, PaletteImage image, Lighting2D lighting) {
+        Gl gl = headless.gl();
+        headless.bind();
+        int framebuffer = gl.glGetInteger(Gl.GL_FRAMEBUFFER_BINDING);
+        lighting.beginScene(gl);
+        image.draw(gl, Camera2D.pixels(new float[16], W, H), 0, 0, W, H);
+        lighting.finish(gl, framebuffer, W, H);
+        return headless.readRgb();
+    }
+
+    private static int same(int[] a, int[] b, int tolerance) {
+        int n = 0;
+        for (int i = 0; i < a.length; i++) {
+            boolean ok = true;
+            for (int shift = 0; shift < 24; shift += 8) {
+                ok &= Math.abs((a[i] >> shift & 0xFF) - (b[i] >> shift & 0xFF)) <= tolerance;
+            }
+            n += ok ? 1 : 0;
+        }
+        return n;
+    }
+
+    private static int scale(int rgb, float k) {
+        int r = Math.round((rgb >> 16 & 0xFF) * k);
+        int g = Math.round((rgb >> 8 & 0xFF) * k);
+        int b = Math.round((rgb & 0xFF) * k);
+        return r << 16 | g << 8 | b;
+    }
+
+    private static int luma(int rgb) {
+        return ((rgb >> 16 & 0xFF) * 299 + (rgb >> 8 & 0xFF) * 587 + (rgb & 0xFF) * 114) / 1000;
     }
 
     private static int check(String what, int found, int expected) {

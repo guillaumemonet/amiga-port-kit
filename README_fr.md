@@ -410,14 +410,22 @@ Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (
 - `PaletteImage` : une image comme les machines à palette la faisaient, un numéro de couleur par
   pixel et les couleurs de chaque ligne (dégradés du copper, fondus), mise en couleurs par le GPU,
   au pixel près.
+- `Lighting2D` : un éclairage 2D posé sur une image déjà dessinée, au niveau que le joueur choisit :
+  `OFF` (l'image telle quelle), `BASIC` (une ambiance et des lumières additives, dessinées comme des
+  sprites dans un tampon de lumière, autant qu'on veut), `ADVANCED` (du relief : normales tirées de la
+  luminosité de l'image, direction de la lumière tirée de la pente du tampon de lumière), `COMPLETE`
+  (un halo autour des parties les plus claires) ; les lignes du bas peuvent rester sans éclairage (un
+  panneau des scores) ; tout sur le GPU, dans les deux profils et en OpenGL ES 2, environ 0,4 ms par
+  image en 320 × 216 sur la carte graphique d'un portable ;
+- `ColorTarget` : une image hors écran où dessiner, puis à lire comme une texture.
 
 Un portage vérifie son propre rendu sur GPU dans ses tests avec `HeadlessGl` (kit-display-desktop) :
 un contexte OpenGL de l'un ou l'autre profil sans fenêtre visible, qui dessine dans une image hors
 écran relue pixel par pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null sans OpenGL).
 
 Vérifications sur la carte graphique de la machine : `./gradlew :kit-display-desktop:render2dCheck`
-(l'image à palette comparée pixel par pixel au calcul du CPU, mélange des sprites, dans les deux
-profils) ; démo : `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20 320 sprites
+(l'image à palette comparée pixel par pixel au calcul du CPU, mélange des sprites, les quatre niveaux
+d'éclairage, dans les deux profils) ; démo : `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20 320 sprites
 en 3 appels de dessin).
 
 ## Son (`kit-audio`, depuis 0.8.0)

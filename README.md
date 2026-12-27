@@ -394,13 +394,21 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
   layer with its own scrolling;
 - `PaletteImage`: a picture as palette machines made it, a colour number per pixel and the colours
   of each line (copper gradients, fades), turned into colours by the GPU, pixel for pixel.
+- `Lighting2D`: 2D lighting laid over a picture already drawn, at the level the player chooses:
+  `OFF` (the picture as it is), `BASIC` (an ambient light and additive lights, drawn as sprites into a
+  light buffer, as many as wanted), `ADVANCED` (relief: normals from the brightness of the picture,
+  the direction of the light from the slope of the light buffer), `COMPLETE` (a halo around the
+  brightest parts); the bottom rows can be left unlit (a score panel); all on the GPU, in both
+  profiles and on OpenGL ES 2, about 0.4 ms a picture at 320 × 216 on a laptop's graphics card;
+- `ColorTarget`: an off-screen picture to draw into, then read as a texture.
 
 A port checks its own GPU rendering in its tests with `HeadlessGl` (kit-display-desktop): an
 OpenGL context of either profile without a visible window, drawing into an off-screen picture read
 back pixel by pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null without OpenGL).
 
 Checks on the machine's graphics card: `./gradlew :kit-display-desktop:render2dCheck` (the palette
-picture compared pixel by pixel with the CPU, blending of sprites, in both profiles); demo:
+picture compared pixel by pixel with the CPU, blending of sprites, the four levels of lighting, in
+both profiles); demo:
 `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20,320 sprites in 3 draw
 calls).
 

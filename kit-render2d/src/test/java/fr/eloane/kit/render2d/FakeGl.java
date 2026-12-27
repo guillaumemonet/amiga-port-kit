@@ -31,6 +31,9 @@ final class FakeGl {
             if (name.equals("glGetShaderi") || name.equals("glGetProgrami")) {
                 return 1;
             }
+            if (name.equals("glCheckFramebufferStatus")) {
+                return Gl.GL_FRAMEBUFFER_COMPLETE;
+            }
             Class<?> r = method.getReturnType();
             return r == boolean.class ? Boolean.FALSE : r == int.class ? 0 : null;
         };
