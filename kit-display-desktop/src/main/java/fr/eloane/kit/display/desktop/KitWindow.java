@@ -369,7 +369,9 @@ public final class KitWindow {
             if (!gl.framebuffers()) {
                 throw new IllegalStateException("The graphics card's driver cannot draw off screen (framebuffer objects)");
             }
-            settings.threeD(true);
+            settings.threeD(game3d.threeD());
+            settings.gpu2d(game3d.gpu2d());
+            game3d.settings(settings);
             game3d.glInit(gl);
             target.unbind(gl);
         }

@@ -32,4 +32,27 @@ public interface GlGame extends Game {
      *             de la machine d'origine (gros pixels, tramage…), à la charge du jeu
      */
     void render(Gl gl, int width, int height, DisplaySettings.Render3D mode);
+
+    /**
+     * Le jeu dessine en 3D : l'écran « Options » propose alors la résolution de la 3D. Un jeu 2D
+     * qui passe par OpenGL pour sa mise en couleurs ou son éclairage répond false.
+     */
+    default boolean threeD() {
+        return true;
+    }
+
+    /**
+     * Le jeu sait dessiner sa 2D sur GPU : l'écran « Options » propose alors le rendu (processeur ou
+     * carte graphique) et l'éclairage ({@link DisplaySettings#render2d()}, {@link DisplaySettings#lighting()}).
+     */
+    default boolean gpu2d() {
+        return false;
+    }
+
+    /**
+     * Les réglages de la fenêtre, donnés une fois avant le premier {@link #glInit} : ceux que
+     * l'écran « Options » change pendant la partie, à relire à chaque image.
+     */
+    default void settings(DisplaySettings settings) {
+    }
 }

@@ -402,6 +402,13 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
   profiles and on OpenGL ES 2, about 0.4 ms a picture at 320 × 216 on a laptop's graphics card;
 - `ColorTarget`: an off-screen picture to draw into, then read as a texture.
 
+A game that can draw its 2D both ways says so (`"gpu2d": true` in `config_adf.json`, and `gpu2d()`
+of its `GlGame`): the Options screen then offers the rendering (processor or graphics card,
+`DisplaySettings.render2d()`) and, with the graphics card, the lighting (`lighting()`); the window
+gives the game its live settings (`GlGame.settings`), so that a change during the game applies at
+once. A 2D game that goes through OpenGL answers false to `GlGame.threeD()`, so that the 3D
+resolution is not offered.
+
 A port checks its own GPU rendering in its tests with `HeadlessGl` (kit-display-desktop): an
 OpenGL context of either profile without a visible window, drawing into an off-screen picture read
 back pixel by pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null without OpenGL).

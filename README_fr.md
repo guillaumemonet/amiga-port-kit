@@ -419,6 +419,13 @@ Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (
   image en 320 × 216 sur la carte graphique d'un portable ;
 - `ColorTarget` : une image hors écran où dessiner, puis à lire comme une texture.
 
+Un jeu qui sait dessiner sa 2D des deux façons le dit (`"gpu2d": true` dans `config_adf.json`, et
+`gpu2d()` de son `GlGame`) : l'écran Options propose alors le rendu (processeur ou carte graphique,
+`DisplaySettings.render2d()`) et, avec la carte graphique, l'éclairage (`lighting()`) ; la fenêtre
+donne au jeu ses réglages vivants (`GlGame.settings`), pour qu'un changement pendant la partie
+s'applique tout de suite. Un jeu 2D qui passe par OpenGL répond false à `GlGame.threeD()`, pour que
+la résolution de la 3D ne soit pas proposée.
+
 Un portage vérifie son propre rendu sur GPU dans ses tests avec `HeadlessGl` (kit-display-desktop) :
 un contexte OpenGL de l'un ou l'autre profil sans fenêtre visible, qui dessine dans une image hors
 écran relue pixel par pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null sans OpenGL).

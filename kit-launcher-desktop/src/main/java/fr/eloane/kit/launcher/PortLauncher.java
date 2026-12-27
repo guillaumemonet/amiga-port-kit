@@ -288,6 +288,7 @@ public final class PortLauncher {
         private boolean showOptions(String primary) throws InterruptedException {
             DisplaySettings settings = DisplaySettings.load(DisplaySettings.desktopFile(config.id()));
             settings.threeD(config.render3d());
+            settings.gpu2d(config.gpu2d());
             onEdt(() -> window.show(new OptionsPanel(settings, primary,
                     () -> requests.add(new Request(MissingPanel.Action.RETRY, List.of())),
                     () -> requests.add(new Request(MissingPanel.Action.QUIT, List.of())))));

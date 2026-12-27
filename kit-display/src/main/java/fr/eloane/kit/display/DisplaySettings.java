@@ -58,6 +58,12 @@ public final class DisplaySettings {
      */
     public enum Render3D { AMIGA, LORES, HIRES, SCREEN }
 
+    /** Qui met en couleurs l'image 2D d'un jeu qui sait le faire des deux façons ({@link #gpu2d()}). */
+    public enum Render2D { CPU, GPU }
+
+    /** L'éclairage 2D sur GPU : aucun (l'image d'origine), basique, avec relief, avec halo. */
+    public enum Lighting { OFF, BASIC, ADVANCED, COMPLETE }
+
     private boolean fullscreen;
     private int monitor;
     private int fullscreenWidth;
@@ -79,6 +85,10 @@ public final class DisplaySettings {
     private Render3D render3d = Render3D.AMIGA;
     /** Le jeu dessine en 3D : l'écran « Options » propose alors la résolution de la 3D (non enregistré). */
     private boolean threeD;
+    private Render2D render2d = Render2D.CPU;
+    private Lighting lighting = Lighting.OFF;
+    /** Le jeu sait dessiner sa 2D sur GPU : l'écran « Options » propose le rendu et l'éclairage (non enregistré). */
+    private boolean gpu2d;
     private String gpu = "";
 
     private Path file;
@@ -145,6 +155,8 @@ public final class DisplaySettings {
         skin = choice(p, "touch.skin", skin);
         stick = choice(p, "touch.stick", stick);
         render3d = choice(p, "render3d", render3d);
+        render2d = choice(p, "render2d", render2d);
+        lighting = choice(p, "lighting", lighting);
         gpu = p.getProperty("gpu", gpu);
     }
 
@@ -169,6 +181,8 @@ public final class DisplaySettings {
         p.setProperty("touch.skin", skin.name().toLowerCase(Locale.ROOT));
         p.setProperty("touch.stick", stick.name().toLowerCase(Locale.ROOT));
         p.setProperty("render3d", render3d.name().toLowerCase(Locale.ROOT));
+        p.setProperty("render2d", render2d.name().toLowerCase(Locale.ROOT));
+        p.setProperty("lighting", lighting.name().toLowerCase(Locale.ROOT));
         p.setProperty("gpu", gpu);
         return p;
     }
@@ -364,6 +378,31 @@ public final class DisplaySettings {
 
     public synchronized void threeD(boolean v) {
         threeD = v;
+    }
+
+    public synchronized Render2D render2d() {
+        return render2d;
+    }
+
+    public synchronized void render2d(Render2D v) {
+        render2d = v;
+    }
+
+    public synchronized Lighting lighting() {
+        return lighting;
+    }
+
+    public synchronized void lighting(Lighting v) {
+        lighting = v;
+    }
+
+    /** Le jeu sait dessiner sa 2D sur GPU ({@link GlGame#gpu2d()}, ou {@code "gpu2d": true} dans config_adf.json). */
+    public synchronized boolean gpu2d() {
+        return gpu2d;
+    }
+
+    public synchronized void gpu2d(boolean v) {
+        gpu2d = v;
     }
 
     public synchronized void stick(Stick v) {

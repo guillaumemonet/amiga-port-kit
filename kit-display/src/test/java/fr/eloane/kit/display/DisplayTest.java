@@ -175,6 +175,26 @@ class DisplayTest {
     }
 
     @Test
+    void renderingAndLightingOptionsOnlyForGpu2dGames() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("display", ".properties");
+        DisplaySettings s = DisplaySettings.load(file);
+        java.util.function.Predicate<String> shown = key -> OptionList.android(s).stream().anyMatch(o -> o.key().equals(key));
+        assertFalse(shown.test("render2d"));
+        s.gpu2d(true);
+        assertTrue(shown.test("render2d"));
+        assertFalse(shown.test("lighting"), "l'éclairage ne vient qu'avec la carte graphique");
+        s.render2d(DisplaySettings.Render2D.GPU);
+        assertTrue(shown.test("lighting"));
+        s.lighting(DisplaySettings.Lighting.COMPLETE);
+        s.save();
+        DisplaySettings again = DisplaySettings.load(file);
+        assertEquals(DisplaySettings.Render2D.GPU, again.render2d());
+        assertEquals(DisplaySettings.Lighting.COMPLETE, again.lighting());
+        assertFalse(again.gpu2d(), "la capacité du jeu n'est pas enregistrée");
+        java.nio.file.Files.delete(file);
+    }
+
+    @Test
     void render3dOptionOnlyForThreeDGames() throws Exception {
         java.nio.file.Path file = java.nio.file.Files.createTempFile("display", ".properties");
         DisplaySettings s = DisplaySettings.load(file);

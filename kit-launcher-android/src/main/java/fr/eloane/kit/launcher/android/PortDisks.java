@@ -118,6 +118,7 @@ public final class PortDisks {
         File file = new File(context.getApplicationContext().getFilesDir(), fr.eloane.kit.display.DisplaySettings.FILE_NAME);
         fr.eloane.kit.display.DisplaySettings s = fr.eloane.kit.display.DisplaySettings.load(file.toPath());
         s.threeD(config(context).render3d());
+        s.gpu2d(config(context).gpu2d());
         return s;
     }
 

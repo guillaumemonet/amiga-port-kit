@@ -146,6 +146,14 @@ public final class OptionList {
             list.add(new Option("display", "render3d", values("render3d", DisplaySettings.Render3D.values()),
                     () -> s.render3d().ordinal(), i -> s.render3d(DisplaySettings.Render3D.values()[i])));
         }
+        if (s.gpu2d()) {
+            list.add(new Option("display", "render2d", values("render2d", DisplaySettings.Render2D.values()),
+                    () -> s.render2d().ordinal(), i -> s.render2d(DisplaySettings.Render2D.values()[i])));
+            if (s.render2d() == DisplaySettings.Render2D.GPU) {
+                list.add(new Option("display", "lighting", values("lighting", DisplaySettings.Lighting.values()),
+                        () -> s.lighting().ordinal(), i -> s.lighting(DisplaySettings.Lighting.values()[i])));
+            }
+        }
         list.add(new Option("display", "shader", values("shader", DisplaySettings.Shader.values()),
                 () -> s.shader().ordinal(), i -> s.shader(DisplaySettings.Shader.values()[i])));
         DisplaySettings.Shader sh = s.shader();
@@ -219,6 +227,16 @@ public final class OptionList {
             Map.entry("render3d.lores", "Basse résolution"),
             Map.entry("render3d.hires", "Haute résolution"),
             Map.entry("render3d.screen", "Écran"),
+            Map.entry("render2d", "Rendu"),
+            Map.entry("render2d.hint", "Processeur : l'image d'origine. Carte graphique : la même image, avec l'éclairage en plus."),
+            Map.entry("render2d.cpu", "Processeur"),
+            Map.entry("render2d.gpu", "Carte graphique"),
+            Map.entry("lighting", "Éclairage"),
+            Map.entry("lighting.hint", "Des lumières autour du héros et des effets ; le jeu ne change pas."),
+            Map.entry("lighting.off", "Aucun"),
+            Map.entry("lighting.basic", "Basique"),
+            Map.entry("lighting.advanced", "Avancé (relief)"),
+            Map.entry("lighting.complete", "Complet (relief et halo)"),
             Map.entry("shader", "Rendu"),
             Map.entry("shader.hint", "Scanlines et CRT demandent une image assez grande. F12 change le rendu pendant le jeu."),
             Map.entry("shader.sharp", "Pixels nets"),
@@ -305,6 +323,16 @@ public final class OptionList {
             Map.entry("render3d.lores", "Low resolution"),
             Map.entry("render3d.hires", "High resolution"),
             Map.entry("render3d.screen", "Screen"),
+            Map.entry("render2d", "Rendering"),
+            Map.entry("render2d.hint", "Processor: the original picture. Graphics card: the same picture, with the lighting on top."),
+            Map.entry("render2d.cpu", "Processor"),
+            Map.entry("render2d.gpu", "Graphics card"),
+            Map.entry("lighting", "Lighting"),
+            Map.entry("lighting.hint", "Lights around the hero and the effects; the game does not change."),
+            Map.entry("lighting.off", "None"),
+            Map.entry("lighting.basic", "Basic"),
+            Map.entry("lighting.advanced", "Advanced (relief)"),
+            Map.entry("lighting.complete", "Complete (relief and halo)"),
             Map.entry("shader", "Rendering"),
             Map.entry("shader.hint", "Scanlines and CRT need a large enough picture. F12 changes it during the game."),
             Map.entry("shader.sharp", "Sharp pixels"),

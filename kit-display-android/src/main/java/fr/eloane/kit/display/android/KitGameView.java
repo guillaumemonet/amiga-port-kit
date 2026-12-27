@@ -92,7 +92,9 @@ public final class KitGameView extends GLSurfaceView implements GLSurfaceView.Re
         this.game = game;
         this.game3d = game instanceof GlGame g3 ? g3 : null;
         if (game3d != null) {
-            settings.threeD(true);
+            settings.threeD(settings.threeD() || game3d.threeD());
+            settings.gpu2d(settings.gpu2d() || game3d.gpu2d());
+            game3d.settings(settings);
         }
         this.strict = settings.strictSync(id);
         this.pacer = new FramePacer(50, strict);
