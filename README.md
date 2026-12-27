@@ -38,6 +38,7 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-adf` | disk image and LHA archive reading | Java 17, Android 8+ |
 | `kit-data` | `config_adf.json`, search, identification, import, download, in-memory disk volume | Java 17, Android 8+ |
 | `kit-display` | settings, 50 Hz pace, shaders, logical pad, touch pad layout | Java 17, Android 8+ |
+| `kit-render2d` | 2D on the GPU: textures that survive a lost context, atlas, sprite batch, 2D camera, layers, palette picture | Java 17, Android 8+ |
 | `kit-launcher-desktop` | desktop start-up and Options screens | Java 17 (Swing) |
 | `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
@@ -373,6 +374,31 @@ setContentView(screen.view());
 ```
 
 Demos: `./gradlew :kit-display-desktop:demo` (moving test pattern) and the `demo-android` app.
+
+## 2D on the GPU (`kit-render2d`)
+
+For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProfile.GL2` and
+`GL3`), on desktop and Android, with nothing that belongs to a platform:
+
+- `Texture`: keeps its pixels (RGBA, or one byte per pixel read in `.r`), sent to the GPU on first
+  use and sent again after a change or a lost context; `GlResources` forgets or frees all of a
+  game's resources at once (`forget()` in `glInit`);
+- `TextureAtlas`: many pictures in one texture, so that they are drawn without changing texture;
+- `SpriteBatch`: textured rectangles drawn in batches (vertex and index buffers, a vertex array in
+  OpenGL 3): one draw call as long as the texture and the blending stay the same, up to 16,383
+  rectangles; tint, one-byte textures used as masks, alpha or additive blending; no allocation per
+  sprite;
+- `Camera2D`: the part of the world in view (game pixels, y downwards), zoom, rounding to the game's
+  pixel, and the scrolling factor of a parallax layer;
+- `SpriteLayers`: sprites added in any order, drawn from the back layer to the front one, each
+  layer with its own scrolling;
+- `PaletteImage`: a picture as palette machines made it, a colour number per pixel and the colours
+  of each line (copper gradients, fades), turned into colours by the GPU, pixel for pixel.
+
+Checks on the machine's graphics card: `./gradlew :kit-display-desktop:render2dCheck` (the palette
+picture compared pixel by pixel with the CPU, blending of sprites, in both profiles); demo:
+`./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20,320 sprites in 3 draw
+calls).
 
 ## Sound (`kit-audio`, since 0.8.0)
 

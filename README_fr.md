@@ -40,6 +40,7 @@ jamais monétisés.
 | `kit-adf` | lecture des images de disquettes et des archives LHA | Java 17, Android 8+ |
 | `kit-data` | `config_adf.json`, recherche, identification, import, téléchargement, volume des disquettes en mémoire | Java 17, Android 8+ |
 | `kit-display` | réglages, rythme 50 Hz, shaders, manette logique, disposition du pad tactile | Java 17, Android 8+ |
+| `kit-render2d` | 2D sur GPU : textures qui survivent à la perte du contexte, atlas, SpriteBatch, caméra 2D, calques, image à palette | Java 17, Android 8+ |
 | `kit-launcher-desktop` | écrans de démarrage et « Options » desktop | Java 17 (Swing) |
 | `kit-display-desktop` | fenêtre du jeu : OpenGL, plein écran, rendus, clavier, manettes | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | activité de démarrage et « Options » Android | Android 8+ (API 26) |
@@ -388,6 +389,32 @@ setContentView(screen.view());
 ```
 
 Démos : `./gradlew :kit-display-desktop:demo` (mire animée) et l'application `demo-android`.
+
+## 2D sur GPU (`kit-render2d`)
+
+Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (`GlProfile.GL2` et
+`GL3`), sur desktop et Android, sans rien de propre à une plateforme :
+
+- `Texture` : garde ses pixels (RGBA, ou un octet par pixel lu dans `.r`), envoyés au GPU au premier
+  usage et renvoyés après un changement ou une perte du contexte ; `GlResources` oublie ou libère
+  d'un coup toutes les ressources d'un jeu (`forget()` dans `glInit`) ;
+- `TextureAtlas` : plusieurs images dans une seule texture, pour les dessiner sans changer de texture ;
+- `SpriteBatch` : rectangles texturés dessinés par lots (buffers de sommets et d'indices, VAO en
+  OpenGL 3) : un seul appel de dessin tant que la texture et le mélange ne changent pas, jusqu'à
+  16 383 rectangles ; teinte, textures à un octet servant de masques, mélange par opacité ou
+  additif ; aucune allocation par sprite ;
+- `Camera2D` : la partie du monde vue (pixels du jeu, y vers le bas), agrandissement, arrondi au
+  pixel du jeu, et facteur de défilement d'un calque en parallaxe ;
+- `SpriteLayers` : des sprites ajoutés dans n'importe quel ordre, dessinés du calque du fond vers
+  celui de devant, chacun avec son défilement ;
+- `PaletteImage` : une image comme les machines à palette la faisaient, un numéro de couleur par
+  pixel et les couleurs de chaque ligne (dégradés du copper, fondus), mise en couleurs par le GPU,
+  au pixel près.
+
+Vérifications sur la carte graphique de la machine : `./gradlew :kit-display-desktop:render2dCheck`
+(l'image à palette comparée pixel par pixel au calcul du CPU, mélange des sprites, dans les deux
+profils) ; démo : `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20 320 sprites
+en 3 appels de dessin).
 
 ## Son (`kit-audio`, depuis 0.8.0)
 
