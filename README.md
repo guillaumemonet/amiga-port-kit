@@ -29,16 +29,21 @@ every port used to rewrite on its own, written once.
 - **Display and controls**: the game's picture in step with the screen (50 Hz pace), renderings
   (sharp pixels, scanlines, CRT), full screen, keyboard, gamepads and Android touch pad, with an
   **Options** screen in the launcher.
+- **2D on the GPU** (optional): sprites, layers and palette pictures drawn with OpenGL, and modern
+  effects laid over the original picture (lighting, water, hot air, sparks), which the player turns
+  on or off.
+- **Sound**: the Amiga's Paula chip, ProTracker, OctaMED and RJP1 music, in step with the game.
+- **Saved games** in one place per project, on desktop and Android.
 
 No game data is provided: players bring their own files. The ports are never monetized.
 
 | Module | Role | Platform |
 |---|---|---|
-| `kit-amiga` | depackers (RNC, PowerPacker, Imploder, Crunch-Mania, ByteKiller, StoneCracker, =SB=, TPWM, LZH) and hunk executables | Java 17, Android 8+ |
+| `kit-amiga` | depackers (RNC, PowerPacker, Imploder, Crunch-Mania, ByteKiller, StoneCracker, =SB=, TPWM, LZH), hunk executables and IFF ANIM animations | Java 17, Android 8+ |
 | `kit-adf` | disk image and LHA archive reading | Java 17, Android 8+ |
-| `kit-data` | `config_adf.json`, search, identification, import, download, in-memory disk volume | Java 17, Android 8+ |
+| `kit-data` | `config_adf.json`, search, identification, import, download, in-memory disk volume, saved games | Java 17, Android 8+ |
 | `kit-display` | settings, 50 Hz pace, shaders, logical pad, touch pad layout | Java 17, Android 8+ |
-| `kit-render2d` | 2D on the GPU: textures that survive a lost context, atlas, sprite batch, 2D camera, layers, palette picture | Java 17, Android 8+ |
+| `kit-render2d` | 2D on the GPU: textures that survive a lost context, atlas, sprite batch, 2D camera, layers, palette picture, lighting, water, glows and particles | Java 17, Android 8+ |
 | `kit-launcher-desktop` | desktop start-up and Options screens | Java 17 (Swing) |
 | `kit-display-desktop` | game window: OpenGL, full screen, renderings, keyboard, gamepads | Java 17 (LWJGL 3) |
 | `kit-launcher-android` | Android start-up and Options activity | Android 8+ (API 26) |
@@ -153,6 +158,9 @@ At the root of each port, copied from `ports/template/nom-java/config_adf.json` 
   editions), and the "not found" screen lists the other accepted editions. The game learns which
   one was found with `PortDisks.edition(context)` on Android, `PortLauncher.launchEdition(...)`
   on desktop, or `PortEditions.scan(...).edition()` (`fr.eloane.kit.data.PortEditions`).
+- `"render3d": true` and `"gpu2d": true` (optional, false by default): what the game can draw, so that
+  the launcher's Options screen offers the 3D resolution, or the graphics engine, the lighting and
+  the effects (see [2D on the GPU](#2d-on-the-gpu-kit-render2d-since-100)).
 - `download.url` is the page opened in the browser.
 - `download.license`: right to distribute the data — `freeware` (released by the rights holders),
   `permission` (written agreement), `commercial` or `unknown` (default).
@@ -314,7 +322,8 @@ and the renderings:
   game, which waits; changes apply at once; Back or B closes it (`GameScreen.onBack()`).
 - **Options screen** in both launchers (button on the missing-disks screen, or "Options" / `O`
   during the logo): mode, screen, resolution, window size, rendering, scaling, aspect, pace,
-  gamepads, touch pad theme, D-pad or stick, size, opacity and vibration. Saved in `display.properties`
+  gamepads, touch pad theme, D-pad or stick, size, opacity and vibration; plus the 3D resolution
+  (`render3d` games), or the graphics engine, the lighting and the effects (`gpu2d` games). Saved in `display.properties`
   (`~/.amiga-ports/<id>/` on desktop, the app's storage on Android).
 
 Desktop (`kit-display-desktop`, LWJGL):
@@ -356,6 +365,7 @@ the game can offer it in its own menus with `settings.render3d(…)`. Demo:
 **OpenGL 3 profile** (optional, since 1.0.0): a port that wants OpenGL 3.3 Core (desktop) or OpenGL ES 3.0
 (Android) asks for it when it opens the display, with `KitWindow.open(…, GlProfile.GL3)` or
 `new GameScreen(…, GlProfile.GL3)`; the machines without it get the usual profile (`GlProfile.GL2`).
+`GameActivity` opens its screen in the usual profile.
 `gl.gl3()` then gives `Gl3` (vertex arrays, instancing, one- and two-channel textures), or null.
 Shaders written in GLSL 1.20 run unchanged in both profiles: `gl.program` puts the right header
 (`Shaders.vertexHeader` / `fragmentHeader`). In Core, every draw needs a vertex array bound, and
@@ -394,7 +404,7 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
 - `SpriteLayers`: sprites added in any order, drawn from the back layer to the front one, each
   layer with its own scrolling;
 - `PaletteImage`: a picture as palette machines made it, a colour number per pixel and the colours
-  of each line (copper gradients, fades), turned into colours by the GPU, pixel for pixel.
+  of each line (copper gradients, fades), turned into colours by the GPU, pixel for pixel;
 - `Lighting2D`: 2D lighting laid over a picture already drawn, at the level the player chooses:
   `OFF` (the picture as it is), `BASIC` (an ambient light and additive lights, drawn as sprites into a
   light buffer, as many as wanted), `ADVANCED` (relief: normals from the brightness of the picture,
@@ -404,13 +414,36 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
 - `ColorTarget`: an off-screen picture to draw into, then read as a texture;
 - `Water2D`: modernised water laid over a picture already drawn: reflection of what is above the
   surface, ripples, caustics and a shining line on the surface; only the pixels the game marks as
-  liquid, in the areas it declares (at most 8), change;
-  it also draws rings in the water where something goes through the surface (`ripple`) and hot air
+  liquid, in the areas it declares (at most 8), change; areas stacked on each other join without a seam;
+  it also draws rings in the water where something goes through the surface (`ripple`, at most 16
+  at a time) and hot air
   that shimmers over lava or sun-baked ground (`heat`, a mask of strengths), on the pixels that are
   not liquid;
 - `GlowSprites`: additive glows (sparks, trails, the lights of the lighting) in one draw call;
 - `Sparks2D`: small glowing particles (sparks, drops, embers) that fly, fall and fade, computed on
-  the processor without allocation and drawn as glows; the game moves them at its own pace.
+  the processor without allocation and drawn as glows (at most 1,024); the game moves them at its
+  own pace.
+
+```java
+private final GlResources resources = new GlResources();
+private final SpriteBatch batch = resources.add(new SpriteBatch());
+private final SpriteLayers layers = new SpriteLayers(2).scroll(0, 0.5f);   // background at half speed
+private final Camera2D camera = new Camera2D(320, 256);
+private final float[] matrix = new float[16];
+
+public void glInit(Gl gl) {
+    resources.forget();                                                    // new context: everything is sent again
+}
+
+public void render(Gl gl, int width, int height, DisplaySettings.Render3D mode) {
+    camera.moveTo(scrollX, scrollY);
+    layers.add(0, background, 0, 0);                                       // Region: atlas.region(i)
+    layers.add(1, hero, heroX, heroY);
+    batch.begin(gl, camera.matrix(matrix));
+    layers.draw(batch, camera, matrix);
+    batch.end();
+}
+```
 
 A game that can draw its 2D both ways (since 1.0.0) says so (`"gpu2d": true` in `config_adf.json`, and `gpu2d()`
 of its `GlGame`): the Options screen then offers the rendering (processor or graphics card,
@@ -545,10 +578,10 @@ Png.write(screen, Path.of("shot.png"));
    and, only if the rights holders have released the data, `download.license` (`freeware` or
    `permission`) and `download.files`.
 2. Desktop: `includeBuild("../../amiga-port-kit")` in `settings.gradle(.kts)`, the
-   `fr.eloane.kit:kit-launcher-desktop:0.7.0` dependency, and `config_adf.json` copied into the
+   `fr.eloane.kit:kit-launcher-desktop:1.0.0` dependency, and `config_adf.json` copied into the
    resources: `tasks.named('processResources') { from('config_adf.json') }`. `main` calls
    `PortLauncher.launch(...)` before opening the game window.
-3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:0.7.0` dependency,
+3. Android: `includeBuild` to the kit, the `fr.eloane.kit:kit-display-android:1.0.0` dependency,
    `config_adf.json` copied into the assets, `PortLauncherActivity` as the launcher activity (the
    game activity is no longer exported) and `PortDisks.get(this)` in the game. For the assets, in
    Groovy:
