@@ -5,11 +5,13 @@ import static org.lwjgl.glfw.GLFW.*;
 import fr.eloane.kit.display.Gl;
 import fr.eloane.kit.display.GlProfile;
 import fr.eloane.kit.render2d.Camera2D;
+import fr.eloane.kit.render2d.GlowSprites;
 import fr.eloane.kit.render2d.Lighting2D;
 import fr.eloane.kit.render2d.PaletteImage;
 import fr.eloane.kit.render2d.Region;
 import fr.eloane.kit.render2d.SpriteBatch;
 import fr.eloane.kit.render2d.Texture;
+import fr.eloane.kit.render2d.Water2D;
 import java.util.Random;
 
 /**
@@ -37,6 +39,7 @@ public final class Render2dCheck {
                 failures += palette(headless, profile);
                 failures += sprites(headless, profile);
                 failures += lighting(headless, profile);
+                failures += water(headless, profile);
             }
         }
         glfwTerminate();
@@ -203,6 +206,75 @@ public final class Render2dCheck {
         lighting.dispose(gl);
         image.dispose(gl);
         return failures;
+    }
+
+    /** L'eau ne change que les pixels marqués dans une étendue déclarée ; les lueurs s'ajoutent. */
+    private static int water(HeadlessGl headless, GlProfile profile) {
+        Gl gl = headless.gl();
+        Random random = new Random(3);
+        byte[] indices = new byte[W * H];
+        for (int i = 0; i < indices.length; i++) {
+            indices[i] = (byte) random.nextInt(16);
+        }
+        int[] colors = new int[16 * H];
+        for (int i = 0; i < colors.length; i++) {
+            colors[i] = random.nextInt(0x1000000);
+        }
+        int[] scene = new int[W * H];
+        PaletteImage.toRgb(indices, colors, 16, W, H, scene);
+        PaletteImage image = new PaletteImage(W, H, 16);
+        image.set(indices, colors);
+        Water2D water = new Water2D(W, H);
+        byte[] mask = new byte[W * H];
+        for (int y = 120; y < 180; y++) {
+            for (int x = 40; x < 280; x++) {
+                mask[y * W + x] = 1;
+            }
+        }
+        water.mask(mask);
+        water.time(1.5f);
+        int failures = 0;
+        int[] none = watered(headless, image, water);
+        failures += report(profile + " water without surface: " + same(none, scene, 0) + " / " + W * H + " identical",
+                same(none, scene, 0) == W * H);
+        water.surface(40, 120, 279, 179);
+        int[] wet = watered(headless, image, water);
+        int outside = 0;
+        int changed = 0;
+        for (int i = 0; i < W * H; i++) {
+            if (mask[i] == 0) {
+                outside += wet[i] == scene[i] ? 1 : 0;
+            } else {
+                changed += wet[i] != scene[i] ? 1 : 0;
+            }
+        }
+        failures += report(String.format("%s water: %d pixels outside it unchanged, %d of %d inside changed", profile,
+                outside, changed, 240 * 60), outside == W * H - 240 * 60 && changed > 240 * 60 / 2);
+        water.dispose(gl);
+
+        GlowSprites glows = new GlowSprites();
+        glows.add(160, 100, 10, 0xFF8040);
+        headless.bind();
+        headless.clear();
+        glows.draw(gl, Camera2D.pixels(new float[16], W, H));
+        int[] glow = headless.readRgb();
+        failures += report(String.format("%s glow: %06x in its middle, %06x beyond it", profile, glow[100 * W + 160],
+                glow[100 * W + 175]), luma(glow[100 * W + 160]) > 100 && glow[100 * W + 175] == 0);
+        glows.dispose(gl);
+        image.dispose(gl);
+        return failures;
+    }
+
+    private static int[] watered(HeadlessGl headless, PaletteImage image, Water2D water) {
+        Gl gl = headless.gl();
+        headless.bind();
+        int framebuffer = gl.glGetInteger(Gl.GL_FRAMEBUFFER_BINDING);
+        water.beginScene(gl);
+        image.draw(gl, Camera2D.pixels(new float[16], W, H), 0, 0, W, H);
+        gl.glBindFramebuffer(Gl.GL_FRAMEBUFFER, framebuffer);
+        gl.glViewport(0, 0, W, H);
+        water.draw(gl);
+        return headless.readRgb();
     }
 
     private static int[] lit(HeadlessGl headless, PaletteImage image, Lighting2D lighting) {

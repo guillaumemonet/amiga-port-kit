@@ -1,10 +1,6 @@
 package fr.eloane.kit.render2d;
 
 import fr.eloane.kit.display.Gl;
-import fr.eloane.kit.display.Gl3;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
 
 /**
  * Un éclairage 2D sur le GPU, posé sur une image déjà dessinée, à quatre niveaux que le joueur
@@ -26,15 +22,6 @@ public final class Lighting2D implements GlResource {
 
     /** Les niveaux d'éclairage, du plus léger au plus complet. */
     public enum Quality { OFF, BASIC, ADVANCED, COMPLETE }
-
-    private static final String VERTEX = """
-            attribute vec4 aPos;
-            varying vec2 vUv;
-            void main() {
-                gl_Position = vec4(aPos.xy, 0.0, 1.0);
-                vUv = aPos.zw;
-            }
-            """;
 
     /** L'image éclairée ; RELIEF et les lignes laissées de côté par des define et des uniforms. */
     private static final String COMPOSE = """
@@ -118,8 +105,6 @@ public final class Lighting2D implements GlResource {
             }
             """;
 
-    private static final int GLOW = 64;
-
     private final int width;
     private final int height;
     private final ColorTarget scene;
@@ -127,10 +112,9 @@ public final class Lighting2D implements GlResource {
     private final ColorTarget lit;
     private final ColorTarget bloomA;
     private final ColorTarget bloomB;
-    private final Texture glow;
-    private final SpriteBatch batch = new SpriteBatch(4096);
+    private final GlowSprites lights = new GlowSprites();
     private final float[] matrix = new float[16];
-    private final FloatBuffer quad = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final FullScreenQuad quad = new FullScreenQuad();
     private Quality quality = Quality.OFF;
     private float ambientR = 1;
     private float ambientG = 1;
@@ -139,11 +123,6 @@ public final class Lighting2D implements GlResource {
     private float relief = 6;
     private float threshold = 0.7f;
     private float strength = 0.6f;
-    private float[] lights = new float[64 * 4];
-    private int[] colors = new int[64];
-    private int lightCount;
-    private int buffer;
-    private int vertexArray;
     private int basic;
     private int advanced;
     private int bright;
@@ -159,24 +138,7 @@ public final class Lighting2D implements GlResource {
         lit = new ColorTarget(width, height, false);
         bloomA = new ColorTarget(Math.max(1, width / 2), Math.max(1, height / 2), true);
         bloomB = new ColorTarget(Math.max(1, width / 2), Math.max(1, height / 2), true);
-        glow = Texture.ofArgb(GLOW, GLOW, glowPixels()).smooth(true);
         Camera2D.pixels(matrix, width, height);
-        quad.put(new float[] {-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1}).flip();
-    }
-
-    /** Une tache de lumière blanche, opaque au centre, qui s'éteint en douceur au bord. */
-    private static int[] glowPixels() {
-        int[] p = new int[GLOW * GLOW];
-        for (int y = 0; y < GLOW; y++) {
-            for (int x = 0; x < GLOW; x++) {
-                double dx = (x + 0.5) / GLOW * 2 - 1;
-                double dy = (y + 0.5) / GLOW * 2 - 1;
-                double d = Math.min(1, Math.sqrt(dx * dx + dy * dy));
-                double a = (1 - d) * (1 - d);
-                p[y * GLOW + x] = (int) Math.round(a * 255) << 24 | 0xFFFFFF;
-            }
-        }
-        return p;
     }
 
     public int width() {
@@ -225,7 +187,7 @@ public final class Lighting2D implements GlResource {
 
     /** Enlève les lumières de l'image précédente. */
     public void clearLights() {
-        lightCount = 0;
+        lights.clear();
     }
 
     /**
@@ -235,19 +197,11 @@ public final class Lighting2D implements GlResource {
      * @param rgb    couleur et force ({@code 0xRRGGBB} : plus sombre, plus faible)
      */
     public void light(float x, float y, float radius, int rgb) {
-        if (lightCount == colors.length) {
-            lights = java.util.Arrays.copyOf(lights, lights.length * 2);
-            colors = java.util.Arrays.copyOf(colors, colors.length * 2);
-        }
-        int o = lightCount * 4;
-        lights[o] = x;
-        lights[o + 1] = y;
-        lights[o + 2] = radius;
-        colors[lightCount++] = 0xFF000000 | rgb;
+        lights.add(x, y, radius, rgb);
     }
 
     public int lights() {
-        return lightCount;
+        return lights.size();
     }
 
     /** Lie l'image où dessiner la scène, de la taille de l'éclairage, effacée en noir. */
@@ -262,7 +216,7 @@ public final class Lighting2D implements GlResource {
      * donné, puis y laisse ce framebuffer lié.
      */
     public void finish(Gl gl, int framebuffer, int viewportWidth, int viewportHeight) {
-        if (buffer == 0) {
+        if (basic == 0) {
             create(gl);
         }
         gl.glDisable(Gl.GL_BLEND);
@@ -270,14 +224,8 @@ public final class Lighting2D implements GlResource {
         gl.glClearColor(0, 0, 0, 1);
         gl.glClear(Gl.GL_COLOR_BUFFER_BIT);
         boolean off = quality == Quality.OFF;
-        if (lightCount > 0 && !off) {
-            batch.begin(gl, matrix);
-            batch.blend(SpriteBatch.Blend.ADDITIVE);
-            for (int i = 0; i < lightCount; i++) {
-                float r = lights[i * 4 + 2];
-                batch.draw(glow, lights[i * 4] - r, lights[i * 4 + 1] - r, 2 * r, 2 * r, 0, 0, 1, 1, colors[i]);
-            }
-            batch.end();
+        if (!off) {
+            lights.draw(gl, matrix);
         }
         float litBottom = 1f - (float) litRows / height;
         boolean bloom = quality == Quality.COMPLETE;
@@ -341,77 +289,43 @@ public final class Lighting2D implements GlResource {
     }
 
     private void drawQuad(Gl gl) {
-        Gl3 gl3 = gl.gl3();
-        if (gl3 != null) {
-            gl3.glBindVertexArray(vertexArray);
-        }
-        gl.glBindBuffer(Gl.GL_ARRAY_BUFFER, buffer);
-        gl.glEnableVertexAttribArray(0);
-        gl.glVertexAttribPointer(0, 4, Gl.GL_FLOAT, false, 16, 0);
-        gl.glDrawArrays(Gl.GL_TRIANGLE_STRIP, 0, 4);
-        gl.glDisableVertexAttribArray(0);
-        gl.glBindBuffer(Gl.GL_ARRAY_BUFFER, 0);
-        if (gl3 != null) {
-            gl3.glBindVertexArray(0);
-        }
+        quad.draw(gl);
     }
 
     private void create(Gl gl) {
-        basic = program(gl, COMPOSE, "uScene", "uLight");
-        advanced = program(gl, "#define RELIEF\n" + COMPOSE, "uScene", "uLight");
-        bright = program(gl, BRIGHT, "uScene");
-        blur = program(gl, BLUR, "uScene");
-        add = program(gl, ADD, "uScene", "uBloom");
-        buffer = gl.glGenBuffer();
-        gl.glBindBuffer(Gl.GL_ARRAY_BUFFER, buffer);
-        gl.glBufferData(Gl.GL_ARRAY_BUFFER, quad, Gl.GL_STATIC_DRAW);
-        gl.glBindBuffer(Gl.GL_ARRAY_BUFFER, 0);
-        Gl3 gl3 = gl.gl3();
-        vertexArray = gl3 != null ? gl3.glGenVertexArray() : 0;
-    }
-
-    private static int program(Gl gl, String fragment, String... samplers) {
-        int p = gl.program(VERTEX, fragment, "aPos");
-        gl.glUseProgram(p);
-        for (int i = 0; i < samplers.length; i++) {
-            gl.glUniform1i(gl.glGetUniformLocation(p, samplers[i]), i);
-        }
-        gl.glUseProgram(0);
-        return p;
+        basic = FullScreenQuad.program(gl, COMPOSE, "uScene", "uLight");
+        advanced = FullScreenQuad.program(gl, "#define RELIEF\n" + COMPOSE, "uScene", "uLight");
+        bright = FullScreenQuad.program(gl, BRIGHT, "uScene");
+        blur = FullScreenQuad.program(gl, BLUR, "uScene");
+        add = FullScreenQuad.program(gl, ADD, "uScene", "uBloom");
     }
 
     @Override
     public void forget() {
-        buffer = 0;
-        vertexArray = 0;
+        quad.forget();
         basic = advanced = bright = blur = add = 0;
         scene.forget();
         lightBuffer.forget();
         lit.forget();
         bloomA.forget();
         bloomB.forget();
-        glow.forget();
-        batch.forget();
+        lights.forget();
     }
 
     @Override
     public void dispose(Gl gl) {
-        if (buffer != 0) {
+        if (basic != 0) {
             for (int p : new int[] {basic, advanced, bright, blur, add}) {
                 gl.glDeleteProgram(p);
             }
-            gl.glDeleteBuffer(buffer);
-            if (vertexArray != 0 && gl.gl3() != null) {
-                gl.gl3().glDeleteVertexArray(vertexArray);
-            }
         }
+        quad.dispose(gl);
         scene.dispose(gl);
         lightBuffer.dispose(gl);
         lit.dispose(gl);
         bloomA.dispose(gl);
         bloomB.dispose(gl);
-        glow.dispose(gl);
-        batch.dispose(gl);
+        lights.dispose(gl);
         forget();
     }
 }

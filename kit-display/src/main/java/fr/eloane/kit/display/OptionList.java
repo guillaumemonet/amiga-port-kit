@@ -152,6 +152,8 @@ public final class OptionList {
             if (s.render2d() == DisplaySettings.Render2D.GPU) {
                 list.add(new Option("display", "lighting", values("lighting", DisplaySettings.Lighting.values()),
                         () -> s.lighting().ordinal(), i -> s.lighting(DisplaySettings.Lighting.values()[i])));
+                list.add(new Option("display", "effects", values("effects", DisplaySettings.Effects.values()),
+                        () -> s.effects().ordinal(), i -> s.effects(DisplaySettings.Effects.values()[i])));
             }
         }
         list.add(new Option("display", "shader", values("shader", DisplaySettings.Shader.values()),
@@ -237,6 +239,10 @@ public final class OptionList {
             Map.entry("lighting.basic", "Basique"),
             Map.entry("lighting.advanced", "Avancé (relief)"),
             Map.entry("lighting.complete", "Complet (relief et halo)"),
+            Map.entry("effects", "Effets"),
+            Map.entry("effects.hint", "Modernes : eau qui reflète et ondule, téléportations lumineuses ; le jeu ne change pas."),
+            Map.entry("effects.original", "D'origine"),
+            Map.entry("effects.modern", "Modernes"),
             Map.entry("shader", "Rendu"),
             Map.entry("shader.hint", "Scanlines et CRT demandent une image assez grande. F12 change le rendu pendant le jeu."),
             Map.entry("shader.sharp", "Pixels nets"),
@@ -333,6 +339,10 @@ public final class OptionList {
             Map.entry("lighting.basic", "Basic"),
             Map.entry("lighting.advanced", "Advanced (relief)"),
             Map.entry("lighting.complete", "Complete (relief and halo)"),
+            Map.entry("effects", "Effects"),
+            Map.entry("effects.hint", "Modern: water that reflects and ripples, glowing teleports; the game does not change."),
+            Map.entry("effects.original", "Original"),
+            Map.entry("effects.modern", "Modern"),
             Map.entry("shader", "Rendering"),
             Map.entry("shader.hint", "Scanlines and CRT need a large enough picture. F12 changes it during the game."),
             Map.entry("shader.sharp", "Sharp pixels"),

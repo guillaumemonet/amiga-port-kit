@@ -64,6 +64,9 @@ public final class DisplaySettings {
     /** L'éclairage 2D sur GPU : aucun (l'image d'origine), basique, avec relief, avec halo. */
     public enum Lighting { OFF, BASIC, ADVANCED, COMPLETE }
 
+    /** Les effets du jeu sur GPU (eau, téléportations…) : ceux d'origine, ou modernisés. */
+    public enum Effects { ORIGINAL, MODERN }
+
     private boolean fullscreen;
     private int monitor;
     private int fullscreenWidth;
@@ -87,6 +90,7 @@ public final class DisplaySettings {
     private boolean threeD;
     private Render2D render2d = Render2D.CPU;
     private Lighting lighting = Lighting.OFF;
+    private Effects effects = Effects.ORIGINAL;
     /** Le jeu sait dessiner sa 2D sur GPU : l'écran « Options » propose le rendu et l'éclairage (non enregistré). */
     private boolean gpu2d;
     private String gpu = "";
@@ -157,6 +161,7 @@ public final class DisplaySettings {
         render3d = choice(p, "render3d", render3d);
         render2d = choice(p, "render2d", render2d);
         lighting = choice(p, "lighting", lighting);
+        effects = choice(p, "effects", effects);
         gpu = p.getProperty("gpu", gpu);
     }
 
@@ -183,6 +188,7 @@ public final class DisplaySettings {
         p.setProperty("render3d", render3d.name().toLowerCase(Locale.ROOT));
         p.setProperty("render2d", render2d.name().toLowerCase(Locale.ROOT));
         p.setProperty("lighting", lighting.name().toLowerCase(Locale.ROOT));
+        p.setProperty("effects", effects.name().toLowerCase(Locale.ROOT));
         p.setProperty("gpu", gpu);
         return p;
     }
@@ -394,6 +400,14 @@ public final class DisplaySettings {
 
     public synchronized void lighting(Lighting v) {
         lighting = v;
+    }
+
+    public synchronized Effects effects() {
+        return effects;
+    }
+
+    public synchronized void effects(Effects v) {
+        effects = v;
     }
 
     /** Le jeu sait dessiner sa 2D sur GPU ({@link GlGame#gpu2d()}, ou {@code "gpu2d": true} dans config_adf.json). */

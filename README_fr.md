@@ -418,11 +418,17 @@ Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (
   (un halo autour des parties les plus claires) ; les lignes du bas peuvent rester sans éclairage (un
   panneau des scores) ; tout sur le GPU, dans les deux profils et en OpenGL ES 2, environ 0,4 ms par
   image en 320 × 216 sur la carte graphique d'un portable ;
-- `ColorTarget` : une image hors écran où dessiner, puis à lire comme une texture.
+- `ColorTarget` : une image hors écran où dessiner, puis à lire comme une texture ;
+- `Water2D` : de l'eau modernisée posée sur une image déjà dessinée : reflet de ce qui est au-dessus
+  de la surface, ondulation, caustiques et liseré brillant sur la surface ; seuls les pixels que le
+  jeu marque comme liquide, dans les étendues qu'il déclare (8 au plus), changent ;
+- `GlowSprites` : des lueurs additives (étincelles, traînées, les lumières de l'éclairage) en un
+  appel de dessin.
 
 Un jeu qui sait dessiner sa 2D des deux façons (depuis 1.0.0) le dit (`"gpu2d": true` dans `config_adf.json`, et
 `gpu2d()` de son `GlGame`) : l'écran Options propose alors le rendu (processeur ou carte graphique,
-`DisplaySettings.render2d()`) et, avec la carte graphique, l'éclairage (`lighting()`) ; la fenêtre
+`DisplaySettings.render2d()`) et, avec la carte graphique, l'éclairage (`lighting()`) et les effets,
+d'origine ou modernes (`effects()`) ; la fenêtre
 donne au jeu ses réglages vivants (`GlGame.settings`), pour qu'un changement pendant la partie
 s'applique tout de suite. Un jeu 2D qui passe par OpenGL répond false à `GlGame.threeD()`, pour que
 la résolution de la 3D ne soit pas proposée.
@@ -433,7 +439,7 @@ un contexte OpenGL de l'un ou l'autre profil sans fenêtre visible, qui dessine 
 
 Vérifications sur la carte graphique de la machine : `./gradlew :kit-display-desktop:render2dCheck`
 (l'image à palette comparée pixel par pixel au calcul du CPU, mélange des sprites, les quatre niveaux
-d'éclairage, dans les deux profils) ; démo : `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20 320 sprites
+d'éclairage, l'eau et les lueurs, dans les deux profils) ; démo : `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20 320 sprites
 en 3 appels de dessin).
 
 ## Son (`kit-audio`, depuis 0.8.0)

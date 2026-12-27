@@ -401,11 +401,16 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
   the direction of the light from the slope of the light buffer), `COMPLETE` (a halo around the
   brightest parts); the bottom rows can be left unlit (a score panel); all on the GPU, in both
   profiles and on OpenGL ES 2, about 0.4 ms a picture at 320 × 216 on a laptop's graphics card;
-- `ColorTarget`: an off-screen picture to draw into, then read as a texture.
+- `ColorTarget`: an off-screen picture to draw into, then read as a texture;
+- `Water2D`: modernised water laid over a picture already drawn: reflection of what is above the
+  surface, ripples, caustics and a shining line on the surface; only the pixels the game marks as
+  liquid, in the areas it declares (at most 8), change;
+- `GlowSprites`: additive glows (sparks, trails, the lights of the lighting) in one draw call.
 
 A game that can draw its 2D both ways (since 1.0.0) says so (`"gpu2d": true` in `config_adf.json`, and `gpu2d()`
 of its `GlGame`): the Options screen then offers the rendering (processor or graphics card,
-`DisplaySettings.render2d()`) and, with the graphics card, the lighting (`lighting()`); the window
+`DisplaySettings.render2d()`) and, with the graphics card, the lighting (`lighting()`) and the
+effects, original or modern (`effects()`); the window
 gives the game its live settings (`GlGame.settings`), so that a change during the game applies at
 once. A 2D game that goes through OpenGL answers false to `GlGame.threeD()`, so that the 3D
 resolution is not offered.
@@ -415,8 +420,8 @@ OpenGL context of either profile without a visible window, drawing into an off-s
 back pixel by pixel (`HeadlessGl.open(GlProfile.GL3, 320, 200)`, null without OpenGL).
 
 Checks on the machine's graphics card: `./gradlew :kit-display-desktop:render2dCheck` (the palette
-picture compared pixel by pixel with the CPU, blending of sprites, the four levels of lighting, in
-both profiles); demo:
+picture compared pixel by pixel with the CPU, blending of sprites, the four levels of lighting, the
+water and the glows, in both profiles); demo:
 `./gradlew :kit-display-desktop:demo2d [-Pgl3] [-Psprites=20000]` (20,320 sprites in 3 draw
 calls).
 

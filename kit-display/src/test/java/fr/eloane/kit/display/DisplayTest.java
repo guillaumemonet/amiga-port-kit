@@ -183,13 +183,17 @@ class DisplayTest {
         s.gpu2d(true);
         assertTrue(shown.test("render2d"));
         assertFalse(shown.test("lighting"), "l'éclairage ne vient qu'avec la carte graphique");
+        assertFalse(shown.test("effects"));
         s.render2d(DisplaySettings.Render2D.GPU);
         assertTrue(shown.test("lighting"));
+        assertTrue(shown.test("effects"));
         s.lighting(DisplaySettings.Lighting.COMPLETE);
+        s.effects(DisplaySettings.Effects.MODERN);
         s.save();
         DisplaySettings again = DisplaySettings.load(file);
         assertEquals(DisplaySettings.Render2D.GPU, again.render2d());
         assertEquals(DisplaySettings.Lighting.COMPLETE, again.lighting());
+        assertEquals(DisplaySettings.Effects.MODERN, again.effects());
         assertFalse(again.gpu2d(), "la capacité du jeu n'est pas enregistrée");
         java.nio.file.Files.delete(file);
     }
