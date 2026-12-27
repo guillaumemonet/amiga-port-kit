@@ -59,6 +59,19 @@ public final class GlowSprites implements GlResource {
         return count;
     }
 
+    /** Position et rayon de la tache {@code i} (de 0 à {@link #size()} − 1). */
+    public float x(int i) {
+        return spots[i * 3];
+    }
+
+    public float y(int i) {
+        return spots[i * 3 + 1];
+    }
+
+    public float radius(int i) {
+        return spots[i * 3 + 2];
+    }
+
     /** Ajoute les taches à l'image liée (mélange additif), avec la matrice donnée ; rien sans tache. */
     public void draw(Gl gl, float[] matrix) {
         if (count == 0) {

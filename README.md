@@ -405,7 +405,12 @@ For a game that draws its 2D with OpenGL (a `GlGame`), in both profiles (`GlProf
 - `Water2D`: modernised water laid over a picture already drawn: reflection of what is above the
   surface, ripples, caustics and a shining line on the surface; only the pixels the game marks as
   liquid, in the areas it declares (at most 8), change;
-- `GlowSprites`: additive glows (sparks, trails, the lights of the lighting) in one draw call.
+  it also draws rings in the water where something goes through the surface (`ripple`) and hot air
+  that shimmers over lava or sun-baked ground (`heat`, a mask of strengths), on the pixels that are
+  not liquid;
+- `GlowSprites`: additive glows (sparks, trails, the lights of the lighting) in one draw call;
+- `Sparks2D`: small glowing particles (sparks, drops, embers) that fly, fall and fade, computed on
+  the processor without allocation and drawn as glows; the game moves them at its own pace.
 
 A game that can draw its 2D both ways (since 1.0.0) says so (`"gpu2d": true` in `config_adf.json`, and `gpu2d()`
 of its `GlGame`): the Options screen then offers the rendering (processor or graphics card,

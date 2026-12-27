@@ -257,6 +257,47 @@ public final class Render2dCheck {
         int[] stacked = watered(headless, image, water);
         failures += report(profile + " water in 3 stacked areas: " + same(stacked, wet, 0) + " / " + W * H
                 + " as in one area", same(stacked, wet, 0) == W * H);
+
+        // un rond ne change que le liquide
+        water.ripple(160, 125, 0.3f);
+        int[] rippled = watered(headless, image, water);
+        int ringOut = 0;
+        int ringIn = 0;
+        for (int i = 0; i < W * H; i++) {
+            if (rippled[i] != stacked[i]) {
+                if (mask[i] == 0) {
+                    ringOut++;
+                } else {
+                    ringIn++;
+                }
+            }
+        }
+        failures += report(String.format("%s ripple: %d liquid pixels changed, %d others", profile, ringIn, ringOut),
+                ringIn > 50 && ringOut == 0);
+        water.clearRipples();
+
+        // l'air chaud ne change que les pixels marqués hors liquide
+        byte[] heat = new byte[W * H];
+        for (int y = 100; y < 130; y++) {
+            for (int x = 40; x < 280; x++) {
+                heat[y * W + x] = (byte) 255;
+            }
+        }
+        water.heat(heat);
+        int[] hot = watered(headless, image, water);
+        int hotIn = 0;
+        int hotOut = 0;
+        for (int i = 0; i < W * H; i++) {
+            if (hot[i] != stacked[i]) {
+                if (heat[i] != 0 && mask[i] == 0) {
+                    hotIn++;
+                } else {
+                    hotOut++;
+                }
+            }
+        }
+        failures += report(String.format("%s heat: %d marked pixels changed, %d others", profile, hotIn, hotOut),
+                hotIn > 1000 && hotOut == 0);
         water.dispose(gl);
 
         GlowSprites glows = new GlowSprites();

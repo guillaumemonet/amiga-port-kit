@@ -422,8 +422,14 @@ Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (
 - `Water2D` : de l'eau modernisée posée sur une image déjà dessinée : reflet de ce qui est au-dessus
   de la surface, ondulation, caustiques et liseré brillant sur la surface ; seuls les pixels que le
   jeu marque comme liquide, dans les étendues qu'il déclare (8 au plus), changent ;
+  elle dessine aussi des ronds dans l'eau là où quelque chose traverse la surface (`ripple`) et de
+  l'air chaud qui tremble au-dessus de la lave ou du sol brûlé de soleil (`heat`, un masque de
+  forces), sur les pixels qui ne sont pas du liquide ;
 - `GlowSprites` : des lueurs additives (étincelles, traînées, les lumières de l'éclairage) en un
-  appel de dessin.
+  appel de dessin ;
+- `Sparks2D` : de petites particules lumineuses (étincelles, gouttes, braises) qui volent, tombent
+  et s'éteignent, calculées sur le processeur sans allocation et dessinées en lueurs ; le jeu les
+  fait avancer à son rythme.
 
 Un jeu qui sait dessiner sa 2D des deux façons (depuis 1.0.0) le dit (`"gpu2d": true` dans `config_adf.json`, et
 `gpu2d()` de son `GlGame`) : l'écran Options propose alors le rendu (processeur ou carte graphique,
