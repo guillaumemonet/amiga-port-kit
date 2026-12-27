@@ -250,6 +250,13 @@ public final class Render2dCheck {
         }
         failures += report(String.format("%s water: %d pixels outside it unchanged, %d of %d inside changed", profile,
                 outside, changed, 240 * 60), outside == W * H - 240 * 60 && changed > 240 * 60 / 2);
+        water.clearSurfaces();
+        water.surface(40, 120, 279, 139);
+        water.surface(40, 140, 279, 159);
+        water.surface(40, 160, 279, 179);
+        int[] stacked = watered(headless, image, water);
+        failures += report(profile + " water in 3 stacked areas: " + same(stacked, wet, 0) + " / " + W * H
+                + " as in one area", same(stacked, wet, 0) == W * H);
         water.dispose(gl);
 
         GlowSprites glows = new GlowSprites();

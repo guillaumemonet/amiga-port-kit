@@ -48,6 +48,27 @@ public final class Water2D implements GlResource {
                     gl_FragColor = vec4(c, 1.0);
                     return;
                 }
+                // étendues empilées : tant que le liquide continue au-dessus dans une autre étendue,
+                // la vraie surface est plus haut ; pas de raccord entre elles
+                for (int n = 0; n < 8; n++) {
+                    vec2 above = vec2(p.x, top - 1.0);
+                    if (above.y < 0.0 || liquid(above) <= 0.001) {
+                        break;
+                    }
+                    float up = top;
+                    for (int i = 0; i < 8; i++) {
+                        if (i < uCount) {
+                            vec4 s = uSurface[i];
+                            if (above.x >= s.x && above.x <= s.z && above.y >= s.y && above.y <= s.w) {
+                                up = min(up, s.y);
+                            }
+                        }
+                    }
+                    if (up >= top) {
+                        break;
+                    }
+                    top = up;
+                }
                 float d = p.y - top;
                 float wave = sin(p.y * 0.45 + uTime * 3.0) + 0.5 * sin(p.x * 0.05 + uTime * 1.7);
                 vec2 q = vec2(floor(p.x + wave * 0.9 + 0.5), p.y);
