@@ -64,12 +64,13 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:0.14.1")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:0.14.1")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-display-android:0.14.1")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:0.14.1")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:0.14.1")                    // Android : son (AudioTrack)
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:0.14.1"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:1.0.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:1.0.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-render2d:1.0.0")                         // 2D sur GPU (sprites, éclairage)
+    implementation("fr.eloane.kit:kit-display-android:1.0.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:1.0.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:1.0.0")                    // Android : son (AudioTrack)
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:1.0.0"))            // ADF synthétiques
 }
 ```
 
@@ -366,7 +367,7 @@ gros pixels ; `LORES`, la surface du jeu ;
 (`"render3d": true` dans `config_adf.json`), sur F10 pendant le jeu, et le jeu peut la proposer dans
 ses propres menus avec `settings.render3d(…)`. Démo : `./gradlew :kit-display-desktop:demo3d`.
 
-**Profil OpenGL 3** (optionnel) : un portage qui veut OpenGL 3.3 Core (desktop) ou OpenGL ES 3.0
+**Profil OpenGL 3** (optionnel, depuis 1.0.0) : un portage qui veut OpenGL 3.3 Core (desktop) ou OpenGL ES 3.0
 (Android) le demande à l'ouverture de l'affichage, avec `KitWindow.open(…, GlProfile.GL3)` ou
 `new GameScreen(…, GlProfile.GL3)` ; les machines qui ne l'ont pas reçoivent le profil habituel
 (`GlProfile.GL2`). `gl.gl3()` donne alors `Gl3` (VAO, instanciation, textures à un ou deux canaux),
@@ -390,7 +391,7 @@ setContentView(screen.view());
 
 Démos : `./gradlew :kit-display-desktop:demo` (mire animée) et l'application `demo-android`.
 
-## 2D sur GPU (`kit-render2d`)
+## 2D sur GPU (`kit-render2d`, depuis 1.0.0)
 
 Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (`GlProfile.GL2` et
 `GL3`), sur desktop et Android, sans rien de propre à une plateforme :
@@ -419,7 +420,7 @@ Pour un jeu qui dessine sa 2D avec OpenGL (un `GlGame`), dans les deux profils (
   image en 320 × 216 sur la carte graphique d'un portable ;
 - `ColorTarget` : une image hors écran où dessiner, puis à lire comme une texture.
 
-Un jeu qui sait dessiner sa 2D des deux façons le dit (`"gpu2d": true` dans `config_adf.json`, et
+Un jeu qui sait dessiner sa 2D des deux façons (depuis 1.0.0) le dit (`"gpu2d": true` dans `config_adf.json`, et
 `gpu2d()` de son `GlGame`) : l'écran Options propose alors le rendu (processeur ou carte graphique,
 `DisplaySettings.render2d()`) et, avec la carte graphique, l'éclairage (`lighting()`) ; la fenêtre
 donne au jeu ses réglages vivants (`GlGame.settings`), pour qu'un changement pendant la partie
