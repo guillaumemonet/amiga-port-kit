@@ -72,14 +72,14 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:1.0.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:1.0.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-render2d:1.0.0")                         // 2D sur GPU (sprites, éclairage)
-    implementation("fr.eloane.kit:kit-display-android:1.0.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:1.0.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:1.0.0")                    // Android : son (AudioTrack)
-    implementation("fr.eloane.kit:kit-net:1.0.0")                              // jeu à deux en réseau local
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:1.0.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:1.1.0")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:1.1.0")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-render2d:1.1.0")                         // 2D sur GPU (sprites, éclairage)
+    implementation("fr.eloane.kit:kit-display-android:1.1.0")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:1.1.0")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:1.1.0")                    // Android : son (AudioTrack)
+    implementation("fr.eloane.kit:kit-net:1.1.0")                              // jeu à deux en réseau local
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:1.1.0"))            // ADF synthétiques
 }
 ```
 
@@ -561,7 +561,7 @@ speaker.close();
 
 `./gradlew :kit-audio-desktop:listen -Pmod=<fichier.mod>` joue un module par la sortie du kit.
 
-## Jeu à deux en réseau (`kit-net`)
+## Jeu à deux en réseau (`kit-net`, depuis 1.1.0)
 
 Remplace le câble série entre deux Amiga. Le joueur qui choisit « maître » attend ; l'autre le trouve
 tout seul sur le réseau local (question en multicast sur toutes les cartes réseau, réponse directe du
@@ -644,10 +644,10 @@ Png.write(ecran, Path.of("capture.png"));
    et, seulement si les ayants droit ont libéré les disquettes, `download.license` (`freeware` ou
    `permission`) et `download.files`.
 2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
-   `fr.eloane.kit:kit-launcher-desktop:1.0.0`, et `config_adf.json` copié dans les ressources :
+   `fr.eloane.kit:kit-launcher-desktop:1.1.0`, et `config_adf.json` copié dans les ressources :
    `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
    `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
-3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:1.0.0`,
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:1.1.0`,
    `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
    (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
    en Groovy :
