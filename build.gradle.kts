@@ -32,7 +32,7 @@ subprojects {
 // Modules Java purs (les modules Android ont leur propre build).
 configure(listOf(project(":kit-amiga"), project(":kit-adf"), project(":kit-data"), project(":kit-display"), project(":kit-render2d"),
         project(":kit-launcher-desktop"),
-        project(":kit-display-desktop"), project(":kit-audio"), project(":kit-audio-desktop"), project(":kit-oracle"))) {
+        project(":kit-display-desktop"), project(":kit-audio"), project(":kit-audio-desktop"), project(":kit-net"), project(":kit-oracle"))) {
     apply(plugin = "java-library")
     apply(plugin = "maven-publish")
     // Avec Android, le lint de demo-android vérifie aussi ces modules (API disponibles dès minSdk 26).

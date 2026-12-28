@@ -21,7 +21,7 @@ android {
     }
 
     lint {
-        // Vérifie aussi kit-adf / kit-data / kit-launcher-android (API Android disponibles dès minSdk).
+        // Vérifie aussi kit-adf / kit-data / kit-net / kit-launcher-android (API Android disponibles dès minSdk).
         checkDependencies = true
         abortOnError = true
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "OldTargetApi", "NewerVersionAvailable")
@@ -30,4 +30,5 @@ android {
 
 dependencies {
     implementation(project(":kit-display-android"))
+    implementation(project(":kit-net-android"))
 }

@@ -33,6 +33,7 @@ every port used to rewrite on its own, written once.
   effects laid over the original picture (lighting, water, hot air, sparks), which the player turns
   on or off.
 - **Sound**: the Amiga's Paula chip, ProTracker, OctaMED and RJP1 music, in step with the game.
+- **Two players on the local network** instead of the serial cable: the other player is found automatically.
 - **Saved games** in one place per project, on desktop and Android.
 
 No game data is provided: players bring their own files. The ports are never monetized.
@@ -51,6 +52,8 @@ No game data is provided: players bring their own files. The ports are never mon
 | `kit-audio` | sound: mixer, Paula chip (4 channels, LED filter), ProTracker, OctaMED and RJP1 replayers, packed module formats, output in step with the game | Java 17, Android 8+ |
 | `kit-audio-desktop` | desktop sound output: OpenAL, Java Sound as a fallback | Java 17 (LWJGL 3) |
 | `kit-audio-android` | Android sound output: AudioTrack (native rate, low latency) | Android 8+ (API 26) |
+| `kit-net` | two players on the local network instead of the serial cable: automatic multicast search for the master, TCP link | Java 17, Android 8+ |
+| `kit-net-android` | permissions and multicast lock for `kit-net` | Android 8+ (API 26) |
 | `kit-oracle` | port checking, never shipped in a game: a virtual Amiga (68000 or 68020, CIA, AGA chipset) running the original code to compare pictures (see [`docs/oracle.md`](docs/oracle.md)) | Java 17 |
 | `demo-android` | demo application | Android |
 
@@ -72,6 +75,7 @@ dependencies {
     implementation("fr.eloane.kit:kit-display-android:1.0.0")                  // Android (with the launcher)
     implementation("fr.eloane.kit:kit-audio-desktop:1.0.0")                    // desktop: sound (OpenAL)
     implementation("fr.eloane.kit:kit-audio-android:1.0.0")                    // Android: sound (AudioTrack)
+    implementation("fr.eloane.kit:kit-net:1.0.0")                              // two players on the local network
     testImplementation(testFixtures("fr.eloane.kit:kit-adf:1.0.0"))            // synthetic ADFs
 }
 ```
@@ -534,6 +538,43 @@ speaker.close();
 
 `./gradlew :kit-audio-desktop:listen -Pmod=<file.mod>` plays a module through the kit's output.
 
+## Two players on the network (`kit-net`)
+
+Replaces the serial cable between two Amigas. The player who picks "master" waits; the other one finds
+them automatically on the local network (multicast question on every network card, direct answer from
+the master), then everything goes through a TCP link: nothing lost, nothing out of order.
+
+```java
+LanGame lan = new LanGame("ab3d2-tkg", 1);         // the game, and the version of what it exchanges
+
+PendingLink pending = lan.host("Alice");           // master (player 1)
+PendingLink pending = lan.join("Bob");             // client (player 2): the first master to answer
+
+SerialLink link = pending.poll();                  // every menu frame; null: nobody yet
+int[] his = link.exchange(mine);                   // every game frame: a single packet
+link.close();                                      // the other player is told
+```
+
+- **Three ways to use it**, depending on the original game: `exchange(words)`, the once-per-frame
+  rendezvous (Alien Breed 3D); `send(byte)`, `available()` and `receive()`, like the serial port (Gloom, one
+  joystick byte per frame); `send(bytes)` and `receive(n)` for packets without a rendezvous (Fears).
+- **Group your data**: each send leaves at once, as one packet. Waiting for an answer to every byte, as in
+  1996, costs one round trip per byte, 44 per frame for Alien Breed 3D II: unplayable over Wi-Fi.
+- **End of the game**: every wait ends with a `LinkException` whose `reason()` says what to show:
+  `PEER_LEFT` (gone), `PEER_LOST` (no news for 5 s, `setSilenceTimeout`), `TIMEOUT` (`setReadTimeout`, no
+  limit by default)… A pause or a loading screen does not cut the link.
+- **Versions**: two different exchange versions are refused (`INCOMPATIBLE`) instead of drifting out of
+  step. A separate mode takes another game name (`"ab3d2-tkg/coop"`).
+- **Choosing an opponent**: `lan.search(Duration.ofSeconds(1))` lists the masters. If the network blocks the
+  search (VPN, guest Wi-Fi): `lan.join("Bob", "192.168.1.20", LanGame.PORT)`.
+- **Firewall**: the first time, Windows may ask on the master's side whether to allow the game (port 26442, UDP
+  and TCP). The link is not encrypted: trusted networks only.
+- **Android**: add `kit-net-android` and hold a `MulticastHold` while the master waits. Send and wait off the
+  UI thread. An application targeting Android 17 (API 37) must also declare and request
+  [`ACCESS_LOCAL_NETWORK`](https://developer.android.com/privacy-and-security/local-network-permission).
+
+Trying it between two machines: `./gradlew :kit-net:linkCheck -Prole=master`, then `-Prole=client` on the other.
+
 ## Depackers (`kit-amiga`)
 
 The games' packing formats, in pure Java, checked byte for byte against the ports' former
@@ -611,7 +652,7 @@ Png.write(screen, Path.of("shot.png"));
 
 ```
 ./gradlew build                     # Java modules and tests
-./gradlew :demo-android:lintDebug   # also checks kit-adf, kit-data and kit-display for Android 8
+./gradlew :demo-android:lintDebug   # also checks kit-adf, kit-data, kit-display and kit-net for Android 8
 ```
 
 The Android modules are only included if an SDK is known (`local.properties` or `ANDROID_HOME`).

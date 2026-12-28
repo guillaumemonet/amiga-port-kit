@@ -1,8 +1,3 @@
-# Consignes Claude : jamais versionnées
-CLAUDE.md
-CLAUDE.local.md
-.claude/
-
 # Gradle / IDE
 .gradle/
 build/
