@@ -12,6 +12,7 @@ import java.util.List;
  * <pre>{@code
  * // à chaque image du menu :
  * SerialLink link = pending.poll();       // null : personne encore
+ * if (pending.incompatible()) …           // prévenir : l'autre joueur a une autre version du jeu
  * if (echap) pending.close();             // abandon
  * }</pre>
  */
@@ -38,6 +39,16 @@ public final class PendingLink implements AutoCloseable {
     /** Maître : true s'il répond aux recherches du réseau ; sinon il faut le joindre par son adresse. */
     public boolean discoverable() {
         return discoverable;
+    }
+
+    /**
+     * true dès qu'un joueur du même jeu a été vu avec une autre version, chez le maître comme chez le
+     * client, et le reste ensuite. La recherche continue : un joueur compatible peut encore arriver, c'est
+     * au jeu de prévenir le sien. Seule la connexion à une adresse précise s'arrête là, et {@link #poll}
+     * lance alors {@code INCOMPATIBLE}.
+     */
+    public synchronized boolean incompatible() {
+        return incompatible;
     }
 
     /**
@@ -111,10 +122,6 @@ public final class PendingLink implements AutoCloseable {
 
     synchronized void sawIncompatible() {
         incompatible = true;
-    }
-
-    private synchronized boolean incompatible() {
-        return incompatible;
     }
 
     synchronized boolean finished() {

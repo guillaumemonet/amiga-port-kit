@@ -109,6 +109,65 @@ class SerialLinkTest {
         }
     }
 
+    private static void awaitIncompatible(PendingLink p) throws InterruptedException {
+        long end = System.nanoTime() + WAIT.toNanos();
+        while (!p.incompatible() && System.nanoTime() < end) {
+            assertNull(p.poll());
+            Thread.sleep(10);
+        }
+        assertTrue(p.incompatible());
+        assertNull(p.poll());                   // la recherche continue
+    }
+
+    /** Le client d'une autre version écarte le maître sans s'y connecter : sa question suffit à le signaler. */
+    @Test
+    void masterSeesAnotherVersionAndKeepsWaiting() throws Exception {
+        try (PendingLink h = lan.host("Alice")) {
+            assertFalse(h.incompatible());
+            try (PendingLink stranger = new LanGame(game + "x", 2).join("Other")) {
+                Thread.sleep(700);
+                assertNull(stranger.poll());
+                assertFalse(h.incompatible());  // un autre jeu ne compte pas
+            }
+            try (PendingLink old = new LanGame(game, 2).join("Old")) {
+                awaitIncompatible(h);
+                assertNull(old.poll());
+            }
+            try (PendingLink j = lan.join("Bob")) {
+                master = h.await(WAIT);
+                client = j.await(WAIT);
+            }
+            assertEquals("Bob", master.peerName());
+        }
+    }
+
+    /** Même chose quand il se connecte directement par l'adresse. */
+    @Test
+    void masterSeesAnotherVersionByAddress() throws Exception {
+        try (PendingLink h = lan.host("Alice", 0);
+             PendingLink old = new LanGame(game, 2).join("Old", "127.0.0.1", h.port())) {
+            awaitIncompatible(h);
+            assertEquals(Reason.INCOMPATIBLE, reason(() -> old.await(WAIT)));
+            assertTrue(old.incompatible());
+        }
+    }
+
+    @Test
+    void clientSeesAnotherVersionAndKeepsSearching() throws Exception {
+        try (PendingLink j = lan.join("Bob")) {
+            assertFalse(j.incompatible());
+            try (PendingLink old = new LanGame(game, 2).host("Old")) {
+                awaitIncompatible(j);
+                assertNull(old.poll());
+            }
+            try (PendingLink h = lan.host("Alice")) {
+                client = j.await(WAIT);
+                master = h.await(WAIT);
+            }
+            assertEquals("Alice", client.peerName());
+        }
+    }
+
     @Test
     void nobodyAndCancel() {
         assertEquals(Reason.NOT_FOUND, reason(() -> lan.join("Bob").await(Duration.ofMillis(700))));
@@ -126,7 +185,7 @@ class SerialLinkTest {
                  Socket mute = new Socket(InetAddress.getLoopbackAddress(), h.port())) {
                 s.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
                 assertEquals(-1, s.getInputStream().read());
-                client = lan.join("Bob", "127.0.0.1", h.port()).await(WAIT);
+                client = lan.join("Bob", "127.0.0.1", h.port()).await(Duration.ofSeconds(1));    // sans attendre le muet
                 master = h.await(WAIT);
                 assertTrue(mute.isConnected());
             }

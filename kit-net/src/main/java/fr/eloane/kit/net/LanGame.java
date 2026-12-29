@@ -199,7 +199,9 @@ public final class LanGame {
             s.getOutputStream().write(hello(me));
             Hello his = Hello.read(s);
             if (!accepts(his)) {
-                pending.sawIncompatible();
+                if (his.game().equals(game)) {
+                    pending.sawIncompatible();
+                }
                 s.close();
                 return Outcome.INCOMPATIBLE;
             }
@@ -214,34 +216,43 @@ public final class LanGame {
         }
     }
 
+    /** Chaque connexion est lue dans son fil : un inconnu muet ne fait pas attendre le vrai joueur. */
     private void accept(PendingLink pending, ServerSocket server, String me) {
         while (!pending.finished()) {
-            Socket s;
             try {
-                s = server.accept();
+                Socket s = server.accept();
+                pending.own(s);
+                SerialLink.daemon(() -> welcome(pending, s, me), "kit-net-welcome").start();
             } catch (IOException e) {
                 pending.pause(50);
-                continue;
             }
-            pending.own(s);
-            try {
-                s.setTcpNoDelay(true);
-                Hello his = Hello.read(s);
-                s.getOutputStream().write(hello(me));       // même refusé, le client apprend la version d'en face
-                if (accepts(his)) {
-                    pending.disown(s);
-                    pending.complete(new SerialLink(s, true, his.name()));
-                    return;
-                }
-                if (his.game().equals(game)) {
-                    pending.sawIncompatible();
-                }
-                s.close();
-            } catch (IOException e) {
-                PendingLink.closeQuietly(s);                // pas un joueur : continuer d'attendre
-            } finally {
-                pending.disown(s);
+        }
+    }
+
+    private void welcome(PendingLink pending, Socket s, String me) {
+        try {
+            s.setTcpNoDelay(true);
+            Hello his = Hello.read(s);
+            boolean accepted = accepts(his);
+            if (!accepted && his.game().equals(game)) {
+                pending.sawIncompatible();
             }
+            // Un seul à la fois : le deuxième client ne doit pas recevoir de réponse et se croire relié
+            synchronized (pending) {
+                if (!pending.finished()) {
+                    s.getOutputStream().write(hello(me));   // même refusé, le client apprend la version d'en face
+                    if (accepted) {
+                        pending.disown(s);
+                        pending.complete(new SerialLink(s, true, his.name()));
+                        return;
+                    }
+                }
+            }
+            s.close();
+        } catch (IOException e) {
+            PendingLink.closeQuietly(s);                    // pas un joueur : continuer d'attendre
+        } finally {
+            pending.disown(s);
         }
     }
 

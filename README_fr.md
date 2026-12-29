@@ -72,14 +72,14 @@ includeBuild("../../amiga-port-kit")
 
 ```kotlin
 dependencies {
-    implementation("fr.eloane.kit:kit-launcher-desktop:1.1.0")                 // desktop : démarrage
-    implementation("fr.eloane.kit:kit-display-desktop:1.1.0")                  // desktop : fenêtre du jeu
-    implementation("fr.eloane.kit:kit-render2d:1.1.0")                         // 2D sur GPU (sprites, éclairage)
-    implementation("fr.eloane.kit:kit-display-android:1.1.0")                  // Android (avec le lanceur)
-    implementation("fr.eloane.kit:kit-audio-desktop:1.1.0")                    // desktop : son (OpenAL)
-    implementation("fr.eloane.kit:kit-audio-android:1.1.0")                    // Android : son (AudioTrack)
-    implementation("fr.eloane.kit:kit-net:1.1.0")                              // jeu à deux en réseau local
-    testImplementation(testFixtures("fr.eloane.kit:kit-adf:1.1.0"))            // ADF synthétiques
+    implementation("fr.eloane.kit:kit-launcher-desktop:1.1.1")                 // desktop : démarrage
+    implementation("fr.eloane.kit:kit-display-desktop:1.1.1")                  // desktop : fenêtre du jeu
+    implementation("fr.eloane.kit:kit-render2d:1.1.1")                         // 2D sur GPU (sprites, éclairage)
+    implementation("fr.eloane.kit:kit-display-android:1.1.1")                  // Android (avec le lanceur)
+    implementation("fr.eloane.kit:kit-audio-desktop:1.1.1")                    // desktop : son (OpenAL)
+    implementation("fr.eloane.kit:kit-audio-android:1.1.1")                    // Android : son (AudioTrack)
+    implementation("fr.eloane.kit:kit-net:1.1.1")                              // jeu à deux en réseau local
+    testImplementation(testFixtures("fr.eloane.kit:kit-adf:1.1.1"))            // ADF synthétiques
 }
 ```
 
@@ -587,7 +587,8 @@ link.close();                                      // l'autre joueur est préven
   `PEER_LEFT` (parti), `PEER_LOST` (plus de nouvelles depuis 5 s, `setSilenceTimeout`), `TIMEOUT`
   (`setReadTimeout`, sans délai par défaut)… Une pause ou un chargement ne coupe pas la liaison.
 - **Versions** : deux versions d'échange différentes sont refusées (`INCOMPATIBLE`) au lieu de se
-  désynchroniser. Un mode à part prend un autre nom de jeu (`"ab3d2-tkg/coop"`).
+  désynchroniser. Un menu qui interroge `poll()` le sait par `pending.incompatible()`, vrai chez le maître comme
+  chez le client dès qu'une autre version du même jeu est vue ; la recherche continue. Un mode à part prend un autre nom de jeu (`"ab3d2-tkg/coop"`).
 - **Choisir son adversaire** : `lan.search(Duration.ofSeconds(1))` liste les maîtres. Si le réseau bloque la
   recherche (VPN, Wi-Fi invité) : `lan.join("Bob", "192.168.1.20", LanGame.PORT)`.
 - **Pare-feu** : au premier essai, Windows peut demander chez le maître s'il faut autoriser le jeu (port 26442,
@@ -644,10 +645,10 @@ Png.write(ecran, Path.of("capture.png"));
    et, seulement si les ayants droit ont libéré les disquettes, `download.license` (`freeware` ou
    `permission`) et `download.files`.
 2. Desktop : `includeBuild("../../amiga-port-kit")` dans `settings.gradle(.kts)`, la dépendance
-   `fr.eloane.kit:kit-launcher-desktop:1.1.0`, et `config_adf.json` copié dans les ressources :
+   `fr.eloane.kit:kit-launcher-desktop:1.1.1`, et `config_adf.json` copié dans les ressources :
    `tasks.named('processResources') { from('config_adf.json') }`. Le `main` appelle
    `PortLauncher.launch(...)` avant d'ouvrir la fenêtre du jeu.
-3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:1.1.0`,
+3. Android : `includeBuild` vers le kit, la dépendance `fr.eloane.kit:kit-display-android:1.1.1`,
    `config_adf.json` copié dans les assets, `PortLauncherActivity` comme activité de lancement
    (l'activité du jeu n'est plus exportée) et `PortDisks.get(this)` dans le jeu. Pour les assets,
    en Groovy :

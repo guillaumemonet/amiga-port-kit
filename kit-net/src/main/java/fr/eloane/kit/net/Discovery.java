@@ -133,6 +133,9 @@ final class Discovery {
                 s.receive(p);
                 Message m = Message.decode(p);
                 if (m != null && m.type() == QUERY && m.game().equals(game)) {
+                    if (m.protocol() != protocol) {
+                        pending.sawIncompatible();          // ce client nous écartera sans se connecter
+                    }
                     byte[] reply = new Message(REPLY, m.nonce(), game, protocol, id, port, name).encode();
                     s.send(new DatagramPacket(reply, reply.length, p.getSocketAddress()));
                 }

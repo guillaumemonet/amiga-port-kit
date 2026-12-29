@@ -11,13 +11,13 @@ public final class LinkCheck {
     private LinkCheck() {
     }
 
-    public static void main(String[] args) {
-        LanGame lan = new LanGame("kit-link-check", 1);
+    public static void main(String[] args) throws InterruptedException {
+        LanGame lan = new LanGame("kit-link-check", Integer.getInteger("protocol", 1));
         boolean master = args[0].startsWith("m");
         PendingLink pending = master ? lan.host("maître")
                 : args.length > 1 ? lan.join("client", args[1], LanGame.PORT) : lan.join("client");
         System.out.println(master ? "En attente d'un client, port " + pending.port() + "…" : "Recherche du maître…");
-        try (SerialLink link = pending.await(Duration.ofMinutes(2))) {
+        try (SerialLink link = connect(pending)) {
             System.out.println("Relié à : " + link.peerName());
             int errors = 0;
             long worst = 0;
@@ -51,6 +51,24 @@ public final class LinkCheck {
             System.out.printf("Aller-retour : %.2f ms%n", link.latency().toNanos() / 1e6);
             link.exchange(0);
         }
+    }
+
+    /** Comme dans le menu d'un jeu : interroger sans bloquer, et prévenir d'une autre version. */
+    private static SerialLink connect(PendingLink pending) throws InterruptedException {
+        long end = System.nanoTime() + Duration.ofMinutes(2).toNanos();
+        boolean told = false;
+        while (System.nanoTime() < end) {
+            SerialLink link = pending.poll();
+            if (link != null) {
+                return link;
+            }
+            if (pending.incompatible() && !told) {
+                System.out.println("Un autre joueur a une autre version ; la recherche continue…");
+                told = true;
+            }
+            Thread.sleep(20);
+        }
+        return pending.await(Duration.ZERO);        // personne : lance la raison
     }
 
     private static void print(String what, long start, long worst, int errors) {
